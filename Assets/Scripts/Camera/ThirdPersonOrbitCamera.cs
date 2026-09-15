@@ -27,6 +27,23 @@ public class ThirdPersonOrbitCamera : MonoBehaviour
 
     float yaw;
     float pitch = 22f;
+    bool boundByOwner;
+    SphereCollider targetSphere;
+
+    void SetMouseLook(bool enabled)
+    {
+        Cursor.lockState = enabled ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !enabled;
+    }
+
+    public void Follow(Transform player)
+    {
+        target = player;
+        targetSphere = player.GetComponent<SphereCollider>();
+        boundByOwner = true;
+        if (TomatoNet.KitchenSession.Instance != null) { yaw=180; pitch=28; distance=14; }
+        if (Application.isFocused && lockCursor) SetMouseLook(true);
+    }
 
     void Start()
     {
@@ -37,17 +54,18 @@ public class ThirdPersonOrbitCamera : MonoBehaviour
                 target = found.transform;
         }
 
-        if (target != null)
+        if (target != null && !boundByOwner)
         {
+            targetSphere = target.GetComponent<SphereCollider>();
             Vector3 offset = transform.position - target.position;
             if (offset.sqrMagnitude > 0.01f)
             {
-                yaw = Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg;
+                yaw = Mathf.Atan2(-offset.x, -offset.z) * Mathf.Rad2Deg;
                 pitch = Mathf.Clamp(22f, minPitch, maxPitch);
             }
         }
 
-        if (lockCursor)
+        if (lockCursor && target != null && TomatoNet.KitchenSession.Instance == null)
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -57,37 +75,41 @@ public class ThirdPersonOrbitCamera : MonoBehaviour
     void LateUpdate()
     {
         if (target == null)
+        {
+            if (boundByOwner) { SetMouseLook(false); boundByOwner=false; }
             return;
-
-        if (Input.GetKeyDown(KeyCode.Escape))
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
-        else if (lockCursor && Input.GetMouseButtonDown(0) && Cursor.lockState != CursorLockMode.Locked)
-        {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
         }
 
-        if (Cursor.lockState == CursorLockMode.Locked || Input.GetMouseButton(1))
+        if (Application.isFocused && Input.GetKeyDown(KeyCode.Escape))
         {
-            yaw += Input.GetAxis("Mouse X") * mouseSensitivity;
+            SetMouseLook(false);
+        }
+        else if (Application.isFocused && lockCursor && Input.GetMouseButtonDown(1) && Cursor.lockState != CursorLockMode.Locked)
+        {
+            SetMouseLook(true);
+        }
+
+        if (Application.isFocused && (Cursor.lockState == CursorLockMode.Locked || Input.GetMouseButton(1)))
+        {
+            // Wrap, never clamp, horizontal orbit. The food's rolling rotation is not used.
+            yaw = Mathf.Repeat(yaw + Input.GetAxis("Mouse X") * mouseSensitivity, 360f);
             float pitchDelta = Input.GetAxis("Mouse Y") * mouseSensitivity;
             pitch += invertY ? pitchDelta : -pitchDelta;
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+            distance = Mathf.Clamp(distance - Input.GetAxis("Mouse ScrollWheel") * scrollSensitivity, minDistance, maxDistance);
         }
 
-        distance = Mathf.Clamp(distance - Input.GetAxis("Mouse ScrollWheel") * scrollSensitivity, minDistance, maxDistance);
-
         Quaternion orbit = Quaternion.Euler(pitch, yaw, 0f);
-        Vector3 focus = target.position + lookAtOffset;
+        Vector3 focus = (targetSphere != null ? target.TransformPoint(targetSphere.center) : target.position) + lookAtOffset;
         Vector3 desired = focus + orbit * new Vector3(0f, 0f, -distance);
         desired = ResolveCollision(focus, desired, GetTargetClearance());
 
         transform.position = Vector3.Lerp(transform.position, desired, 1f - Mathf.Exp(-positionDamp * Time.deltaTime));
         transform.rotation = Quaternion.LookRotation(focus - transform.position, Vector3.up);
     }
+
+    void OnApplicationFocus(bool focused) { if (!focused && boundByOwner) SetMouseLook(false); }
+    void OnDisable() { if (boundByOwner) SetMouseLook(false); }
 
     Vector3 ResolveCollision(Vector3 focus, Vector3 desired, float startOffset)
     {

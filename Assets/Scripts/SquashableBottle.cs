@@ -89,6 +89,7 @@ public class SquashableBottle : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (!TomatoNet.KitchenSession.Simulate) return;
         if (_motor == null)
             _motor = FindObjectOfType<RollingPlayerController>();
 
@@ -115,13 +116,13 @@ public class SquashableBottle : MonoBehaviour
             return false;
         }
 
-        if (motor.IsJumping && player.velocity.y > maxLandingUpwardSpeed)
+        if (motor.IsJumping && player.linearVelocity.y > maxLandingUpwardSpeed)
             return _mounted;
 
-        if (player.velocity.y > maxLandingUpwardSpeed)
+        if (player.linearVelocity.y > maxLandingUpwardSpeed)
             return _mounted;
 
-        if (mustJumpOn && !_mounted && !_hadAirTime)
+        if (mustJumpOn && !_mounted && !motor.HadAirTime && !_hadAirTime)
             return false;
 
         _mounted = true;

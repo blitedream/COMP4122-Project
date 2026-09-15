@@ -32,6 +32,8 @@ public class OvenDoor : MonoBehaviour
     static readonly Collider[] OverlapHits = new Collider[16];
 
     Transform _pivot;
+    public Transform NetworkTarget => _pivot;
+    public float NetworkTimer { get => _locked ? _lockTimer : 0f; set { _lockTimer = value; _locked = value > 0; } }
     Rigidbody _pivotBody;
     BoxCollider _doorCollider;
     Quaternion _openLocal;
@@ -141,6 +143,7 @@ public class OvenDoor : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (!TomatoNet.KitchenSession.Simulate) return;
         if (!_locked && ( _pushing || IsNearDoor()))
             _pushHold = pushLinger;
         else

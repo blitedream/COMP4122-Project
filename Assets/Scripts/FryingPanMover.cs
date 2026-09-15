@@ -27,6 +27,7 @@ public class FryingPanMover : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (!TomatoNet.KitchenSession.Simulate) return;
         float wave = Mathf.Sin(Time.time * frequency * Mathf.PI * 2f);
         Vector3 next = _origin + Vector3.up * (wave * amplitude);
         _body.MovePosition(next);

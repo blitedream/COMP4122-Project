@@ -38,9 +38,13 @@ public class RollingPlayerController : MonoBehaviour
 
     Rigidbody body;
     SphereCollider sphere;
-    PhysicMaterial surface;
+    PhysicsMaterial surface;
     bool grounded;
     bool jumping;
+    public bool NetworkControlled { get; set; }
+    public Vector3 NetworkMove { get; set; }
+    public bool NetworkJump { get; set; }
+    public bool HadAirTime { get; private set; }
 
     public bool IsJumping => jumping;
     public bool IsGroundedOnSurface => grounded;
@@ -57,10 +61,10 @@ public class RollingPlayerController : MonoBehaviour
         if (autoFitSphereCollider)
             FitSphereToMesh();
 
-        surface = new PhysicMaterial("RollingSurface")
+        surface = new PhysicsMaterial("RollingSurface")
         {
-            bounceCombine = PhysicMaterialCombine.Minimum,
-            frictionCombine = PhysicMaterialCombine.Average,
+            bounceCombine = PhysicsMaterialCombine.Minimum,
+            frictionCombine = PhysicsMaterialCombine.Average,
             bounciness = 0f
         };
         sphere.material = surface;
@@ -85,6 +89,7 @@ public class RollingPlayerController : MonoBehaviour
 
     void Update()
     {
+        if (NetworkControlled) return;
         ApplyFriction();
 
         if (grounded && Input.GetButtonDown("Jump"))
@@ -96,14 +101,21 @@ public class RollingPlayerController : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (NetworkControlled && !TomatoNet.KitchenSession.Simulate) return;
         grounded = IsGrounded();
-        if (grounded && body.velocity.y <= 0.1f)
+        if (!grounded) HadAirTime = true;
+        if (NetworkControlled && NetworkJump)
+        {
+            if (grounded) { jumping = true; HadAirTime = true; body.AddForce(Vector3.up * jumpImpulse, ForceMode.Impulse); }
+            NetworkJump = false;
+        }
+        if (grounded && body.linearVelocity.y <= 0.1f)
             jumping = false;
 
         body.AddForce(Vector3.down * gravity, ForceMode.Acceleration);
 
         Vector3 input = new Vector3(Input.GetAxisRaw("Horizontal"), 0f, Input.GetAxisRaw("Vertical"));
-        Vector3 moveDir = GetCameraRelativeDirection(input);
+        Vector3 moveDir = NetworkControlled ? NetworkMove : GetCameraRelativeDirection(input);
 
         if (moveDir.sqrMagnitude > 0.0001f)
         {
@@ -170,11 +182,11 @@ public class RollingPlayerController : MonoBehaviour
 
     void ClampSpeeds()
     {
-        Vector3 horizontal = new Vector3(body.velocity.x, 0f, body.velocity.z);
+        Vector3 horizontal = new Vector3(body.linearVelocity.x, 0f, body.linearVelocity.z);
         if (horizontal.magnitude > maxSpeed)
         {
             horizontal = horizontal.normalized * maxSpeed;
-            body.velocity = new Vector3(horizontal.x, body.velocity.y, horizontal.z);
+            body.linearVelocity = new Vector3(horizontal.x, body.linearVelocity.y, horizontal.z);
         }
 
         if (body.angularVelocity.magnitude > maxAngularSpeed)
@@ -184,8 +196,8 @@ public class RollingPlayerController : MonoBehaviour
     void ConfigureBody()
     {
         body.mass = Mathf.Max(0.01f, mass);
-        body.drag = linearDrag;
-        body.angularDrag = angularDrag;
+        body.linearDamping = linearDrag;
+        body.angularDamping = angularDrag;
         body.interpolation = RigidbodyInterpolation.Interpolate;
         body.collisionDetectionMode = CollisionDetectionMode.Continuous;
         body.maxAngularVelocity = maxAngularSpeed;

@@ -32,6 +32,7 @@ public class ChopperKnife : MonoBehaviour
     static readonly Collider[] OverlapHits = new Collider[16];
 
     Transform _pivot;
+    public Transform NetworkTarget => _pivot;
     Rigidbody _pivotBody;
     BoxCollider _landingPad;
     Quaternion _raisedLocal;
@@ -174,6 +175,7 @@ public class ChopperKnife : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (!TomatoNet.KitchenSession.Simulate) return;
         if (_motor == null)
             _motor = FindObjectOfType<RollingPlayerController>();
 
@@ -213,14 +215,14 @@ public class ChopperKnife : MonoBehaviour
             return false;
         }
 
-        if (motor.IsJumping && player.velocity.y > maxLandingUpwardSpeed)
+        if (motor.IsJumping && player.linearVelocity.y > maxLandingUpwardSpeed)
             return _mounted;
 
-        bool descendingOrSettled = player.velocity.y <= maxLandingUpwardSpeed;
+        bool descendingOrSettled = player.linearVelocity.y <= maxLandingUpwardSpeed;
         if (!descendingOrSettled)
             return _mounted;
 
-        if (mustJumpOn && !_mounted && !_hadAirTime)
+        if (mustJumpOn && !_mounted && !motor.HadAirTime && !_hadAirTime)
             return false;
 
         _mounted = true;
