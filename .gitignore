@@ -11,6 +11,7 @@
 
 # Visual Studio / Rider
 .vs/
+.vscode/
 .idea/
 .gradle/
 ExportedObj/
@@ -18,6 +19,7 @@ ExportedObj/
 *.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user
@@ -30,6 +32,9 @@ ExportedObj/
 *.opendb
 *.VC.db
 .vsconfig
+
+# macOS
+.DS_Store
 
 # Unity generated meta for debug files
 *.pidb.meta
