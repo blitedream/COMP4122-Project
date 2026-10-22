@@ -7,6 +7,16 @@ namespace KitchenRumble
     public static class FoodModels
     {
         public static Material Template;
+        public static Material Outline;
+        public static void ResetMaterials(){materials.Clear();}
+        static void AddOutline(GameObject source)
+        {
+            if(Outline==null)return;
+            var line=new GameObject("Ink outline");line.transform.SetParent(source.transform,false);
+            line.AddComponent<MeshFilter>().sharedMesh=source.GetComponent<MeshFilter>().sharedMesh;
+            var renderer=line.AddComponent<MeshRenderer>();renderer.sharedMaterial=Outline;
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
         static readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
         public static readonly string[] Names = { "TOMATO", "BUN", "COW", "LETTUCE" };
         public static readonly Color[] Colours = { new Color(.91f,.115f,.07f), new Color(.83f,.43f,.13f), new Color(.96f,.91f,.79f), new Color(.23f,.59f,.08f) };
@@ -21,6 +31,7 @@ namespace KitchenRumble
         {
             var g=GameObject.CreatePrimitive(shape);g.name=name;g.transform.SetParent(parent,false);g.transform.localPosition=pos;g.transform.localScale=scale;
             g.GetComponent<Renderer>().sharedMaterial=Mat(colour);
+            if(scale.x>.07f&&scale.y>.07f&&scale.z>.07f&&scale.magnitude<8)AddOutline(g);
             if(!solid){g.GetComponent<Collider>().enabled=false;Object.Destroy(g.GetComponent<Collider>());}
             return g;
         }
@@ -32,7 +43,8 @@ namespace KitchenRumble
         {
             var g=new GameObject(name);g.transform.SetParent(parent,false);g.transform.localPosition=pos;g.transform.localScale=scale;
             var mesh=new Mesh{name=name};mesh.SetVertices(vertices);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
-            g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=Mat(color);return g;
+            g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=Mat(color);
+            if(name!="Curled leaf")AddOutline(g);return g;
         }
         // Profile is (radius, height); double sided triangles are unnecessary for closed lathed food.
         public static GameObject Lathe(Transform parent,string name,Vector3 position,Vector3 scale,Vector2[] profile,Color color,float lobes=0)

@@ -1,26 +1,31 @@
-# Kitchen Rumble V2 / The Cutting Room
+# Kitchen Rumble V3 — Cel Kitchen
 
-运行 `Builds/KitchenRumbleV2/KitchenRumble.exe`。保留旧版可执行文件，避免覆盖正在运行的旧游戏。Unity 菜单 **Kitchen Rumble > Open Demo** 打开新场景并设置 Play 启动场景。
+Unity 6000.3.10f1 / Universal Render Pipeline. Windows output: `Builds/KitchenRumbleV3/KitchenRumble.exe`.
 
-## 玩法
+## Open and build
 
-1. 左键砍其他角色或 F 砍自己，累计三次命中产生一个公共掉落物。
-2. 靠近掉落物、低头看向它，按 **E 拾取**。走过去不会自动拾取。机器人需要停下来执行拾取，谁先操作谁拿到。
-3. 到橙色工作台左侧的木砧板前，按 **E 放入一种原料**。
-4. 看向砧板，**左键切三次**。每一刀都有间隔，切片/碎料会显示在板上；完成后计入 PREPARED（已切配）。
-5. 重复处理番茄、面包、牛肉和生菜。RAW 为未处理材料，不能直接出餐。
-6. 到同一工作台右侧的炉灶前，**按住 E 三秒下锅并出餐**。松开、走开或被砍会中断；已经切好的食材不会因此丢失。
+In Unity, use **Kitchen Rumble > Open Demo**, then Play. Use **Kitchen Rumble > Build Windows Demo** to create a Windows build. Earlier V1/V2 builds are retained separately.
 
-WASD 移动，鼠标转头，Shift 奔跑，Space 跳，Esc 暂停。暂停菜单可调整相机摇晃强度（0–100%）。每种最多携带三份（生料＋已切配），掉落物 45 秒清理。三分钟按汉堡数量竞争。
+## Controls
 
-## 表现
+- WASD move, mouse look, Shift run, Space jump, Esc pause. Camera motion strength is adjustable in the pause menu.
+- Left click swings the knife. F chops yourself. Three knife hits drop one shared ingredient.
+- Look at nearby food and press **E** to pick it up; no automatic pickup.
+- At your cutting board: **E** places raw food, then **three left clicks** prepare it.
+- Prepare tomato, bun, beef and lettuce, then **hold E at your stove** to cook a burger.
+- **Right mouse button or Q kicks**. A kick pushes a nearby opponent back, briefly staggers them and interrupts cooking or resets the current item's cutting progress. Ingredients already finished remain safe.
+- Kick cooldown: **1.35 seconds**. Kicks do not generate ingredients. Walls and worktables block kicks and knockback.
 
-- 四种角色重做：有凹瓣和叶冠的番茄、贴合的上下层芝麻面包、薄斑纹及口鼻细节的奶牛、曲面卷叶生菜。
-- 奔跑时手脚交替、身体起伏前倾；第一人称有加减速惯性、步伐起伏、侧倾、奔跑视野变化和落地回弹。
-- 命中喷溅采用有方向和重力的液滴，撞击表面产生溅痕。奶牛为暗红血液，其他角色为对应食材汁液/碎屑。效果数量和存活时间有上限。
-- 厨房加入独立砧板与炉灶、锅具、柜门、抽油烟机、工作灯、搁架及窗框；增加脚步、挥砍命中、拾取音效。
+## Kitchen layout and appearance
 
-当前仍是 1 玩家＋3 机器人，程序化风格化模型，不是真人联机或写实美术成品。
+The reference-inspired commercial kitchen includes steel prep tables with tubular legs and lower shelves, cooking ranges with control knobs, extractor baffles, pots, bottles, sinks, taps, a combi oven and pantry racks.
 
-构建：**Kitchen Rumble > Build Windows Demo**。
-自动检查：可执行文件加 `-kitchenSmoke`，验证不自动拾取、拾取范围及唯一归属、原料不能出餐、砧板占用、三次切配及冷却、消耗已处理食材、机器人切配出餐，生成实机截图。
+A custom URP cel shader uses three lighting bands, restrained highlights and dark silhouette outlines. Kitchen proportions and collision remain three-dimensional.
+
+Two 7.4-metre prep islands create a long central service lane. Pantry racks narrow the side routes to approximately 1.2 metres. Cross-aisles at both ends and outside routes allow flanking and escape. Bots use a static clearance grid and pathfinding to navigate the new obstacles.
+
+## Scope and verification
+
+One human player plus three bots; no online multiplayer in this prototype. Three-minute rounds scored by burgers served. Food characters have running animation; the first-person camera has adjustable bob, sprint FOV and landing feedback. Hit effects use gravity-driven liquid droplets and surface splatter.
+
+Run the executable with `-kitchenSmoke` for integration checks covering pickup, cutting, cooking, locomotion, kick range/facing/cooldown/obstruction/physical collision and route connectivity. It also generates preview images.
