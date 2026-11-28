@@ -101,6 +101,8 @@ namespace KitchenRumble
         public bool IsDashing => dashRemaining > 0f;
         public bool NetworkDriven, LocalView = true;
         public Vector2 NetworkMove;
+        public bool OverrideFacing;
+        public float FacingYaw;
         public bool NetworkJump, NetworkShift;
         public float NetworkYaw;
         public float ViewYaw => yaw;
@@ -275,9 +277,9 @@ namespace KitchenRumble
             UpdateCharge(keyboard, dt);
             UpdateSquash(dt);
 
-            if (dashRemaining <= 0f && wish.sqrMagnitude > 0.001f)
+            if (dashRemaining <= 0f && (wish.sqrMagnitude > 0.001f || OverrideFacing))
             {
-                Quaternion face = Quaternion.LookRotation(wish, Vector3.up);
+                Quaternion face = OverrideFacing ? Quaternion.Euler(0,FacingYaw,0) : Quaternion.LookRotation(wish, Vector3.up);
                 float turn = 1f - Mathf.Exp(-turnSpeed * Time.deltaTime);
                 transform.rotation = Quaternion.Slerp(transform.rotation, face, turn);
             }

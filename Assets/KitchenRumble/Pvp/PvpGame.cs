@@ -44,10 +44,11 @@ public sealed partial class PvpGame : MonoBehaviour {
    if(knifeTemplate!=null){var blade=Instantiate(knifeTemplate.gameObject,root.transform);blade.transform.localPosition=new Vector3(.38f,.42f,.05f);blade.transform.localScale=knifeTemplate.transform.lossyScale;knives[i]=blade.GetComponent<SideKnife>();}
    else{var pivot=new GameObject("Knife pivot");pivot.transform.SetParent(root.transform,false);pivot.transform.localPosition=new Vector3(.4f,.4f,0);knives[i]=pivot.AddComponent<SideKnife>();var blade=Shape(PrimitiveType.Cube,pivot.transform,new Vector3(.07f,.08f,.7f),Color.white);blade.transform.localPosition=new Vector3(0,0,.35f);}
    motors[i]=root.AddComponent<ThirdPersonController>();JsonUtility.FromJsonOverwrite(motorJson,motors[i]);motors[i].NetworkDriven=true;motors[i].LocalView=i==local;motors[i].cameraTransform=i==local?Camera.main.transform:null;motors[i].enabled=net.IsServer||i==local;
+   foreach(var weaponCollider in knives[i].GetComponentsInChildren<Collider>())weaponCollider.enabled=false;
    knives[i].NetworkDriven=true;knives[i].enabled=net.IsServer;
    int slot=i;knives[i].TurnCompleted+=()=>KnifeTurn(slot);
    root.SetActive(true);
-   var nameTag=Label(root.transform,"P"+(i+1)+" / "+(Ingredient)i,new Vector3(0,1.05f,0),.07f,Colors[i]);if(i==local)nameTag.gameObject.SetActive(false);
+   var nameTag=Label(root.transform,"P"+(i+1)+" / "+(Ingredient)i+(session.State.bots[i]?" [AI]":i>=session.State.clients.Length?" [Dummy]":""),new Vector3(0,1.05f,0),.07f,Colors[i]);if(i==local)nameTag.gameObject.SetActive(false);
   }
   foreach(var old in FindObjectsByType<ThirdPersonController>(FindObjectsSortMode.None))if(!motors.Contains(old))old.gameObject.SetActive(false);
   foreach(var old in FindObjectsByType<FirstPersonController>(FindObjectsSortMode.None))old.enabled=false;
@@ -70,6 +71,7 @@ public sealed partial class PvpGame : MonoBehaviour {
  TextMesh Label(Transform parent,string text,Vector3 position,float size,Color color,bool billboard=true){var o=new GameObject(text);o.transform.SetParent(parent,false);o.transform.localPosition=position;var label=o.AddComponent<TextMesh>();label.text=text;label.fontSize=48;label.characterSize=size*.2f;label.anchor=TextAnchor.MiddleCenter;label.color=color;if(billboard)billboards.Add(label);return label;}
  void Update(){
   SmokeTick();
+  AiTestTick();
   if(net.IsListening)Register();if(!bound||!session.State.running||local<0)return;
   bool ended=world!=null&&world.winner>=0;if(ended){Freeze();return;}
   var k=Application.isBatchMode?null:Keyboard.current;var m=Application.isBatchMode?null:Mouse.current;
@@ -79,6 +81,7 @@ public sealed partial class PvpGame : MonoBehaviour {
   SmokeInput(input);
   motors[local].NetworkMove=input.move;motors[local].NetworkShift=input.shift;motors[local].NetworkJump|=input.jump;
   if(Time.unscaledTime>=sendAt){sendAt=Time.unscaledTime+.033f;if(net.IsServer)Accept(local,input);else Send(InputMessage,0,input);queuedJump=queuedInteract=false;}
+  if(net.IsServer)TickBots();
   if(net.IsServer)for(int i=0;i<4;i++){if(Time.unscaledTime-lastInput[i]>.3f){inputs[i].move=Vector2.zero;inputs[i].shift=inputs[i].attack=false;}motors[i].NetworkMove=inputs[i].move;motors[i].NetworkShift=inputs[i].shift;motors[i].NetworkYaw=inputs[i].yaw;motors[i].CanUseDash=session.Rules.CanAttack(i);knives[i].NetworkAttack=inputs[i].attack;knives[i].CanAttack=session.Rules.CanAttack(i);}
   else if(world!=null)motors[local].CanUseDash=world.players[local].held<0;
  }
@@ -105,7 +108,16 @@ public sealed partial class PvpGame : MonoBehaviour {
  void ReceiveInput(ulong sender,FastBufferReader reader){if(!net.IsServer||!bound||!session.State.running)return;int slot=Array.IndexOf(session.State.clients,sender);if(slot<0)return;reader.ReadValueSafe(out string json);var f=JsonUtility.FromJson<InputFrame>(json);Accept(slot,f);}
  void Accept(int slot,InputFrame f){if(f==null||session.Rules.Winner>=0||!float.IsFinite(f.yaw)||!float.IsFinite(f.move.x)||!float.IsFinite(f.move.y)||f.sequence<=inputs[slot].sequence)return;f.move=Vector2.ClampMagnitude(f.move,1);inputs[slot]=f;lastInput[slot]=Time.unscaledTime;motors[slot].NetworkJump|=f.jump;if(f.interact)Interact(slot);}
  float Reach(int slot,Vector3 target){var p=motors[slot].transform.position;return Mathf.Abs(p.y-target.y)>3.5f?999:Vector2.Distance(new Vector2(p.x,p.z),new Vector2(target.x,target.z));}
- void Interact(int slot){var rules=session.Rules;float best=2.15f;int kind=-1,id=-1;foreach(var f in rules.Foods.Values)if(f.location==Location.Ground&&foodPositions.TryGetValue(f.id,out var p)&&Reach(slot,p)<best){best=Reach(slot,p);kind=0;id=f.id;}for(int i=0;i<2;i++)if(Reach(slot,stations[i])<best){best=Reach(slot,stations[i]);kind=1;id=i;}for(int i=0;i<4;i++)if(Reach(slot,plates[i])<best){best=Reach(slot,plates[i]);kind=2;id=i;}bool ok=false;switch(kind){case 0:ok=rules.Pickup(slot,id);break;case 1:ok=rules.Players[slot].held>=0?rules.PutOnStation(slot,id,Time.timeAsDouble):rules.TakeFromStation(slot,id,Time.timeAsDouble);break;case 2:ok=rules.PutOnPlate(slot,id);break;}feedback[slot]=ok?"Done":kind<0?"Move closer to food / station / your plate":"Cannot use: check hands, recipe, cooking time or plate owner";if(ok)Debug.Log("[PVP] INTERACT slot="+slot+" kind="+kind+" id="+id);}
+ void Interact(int slot){var rules=session.Rules;float best=2.15f;int kind=-1,id=-1;foreach(var f in rules.Foods.Values)if(f.location==Location.Ground&&foodPositions.TryGetValue(f.id,out var p)&&Reach(slot,p)<best){best=Reach(slot,p);kind=0;id=f.id;}for(int i=0;i<2;i++)if(Reach(slot,stations[i])<best){best=Reach(slot,stations[i]);kind=1;id=i;}for(int i=0;i<4;i++)if(Reach(slot,plates[i])<best){best=Reach(slot,plates[i]);kind=2;id=i;}InteractTarget(slot,kind,id);}
+ void InteractTarget(int slot,int kind,int id){var rules=session.Rules;
+  Vector3 target;
+  if(kind==0){if(!rules.Foods.TryGetValue(id,out var item)||item.location!=Location.Ground||!foodPositions.TryGetValue(id,out target))return;}
+  else if(kind==1&&id>=0&&id<2)target=stations[id];
+  else if(kind==2&&id>=0&&id<4)target=plates[id];
+  else{feedback[slot]="Move closer to food / station / your plate";return;}
+  if(Reach(slot,target)>2.15f)return;
+  bool ok=false;switch(kind){case 0:ok=rules.Pickup(slot,id);break;case 1:ok=rules.Players[slot].held>=0?rules.PutOnStation(slot,id,Time.timeAsDouble):rules.TakeFromStation(slot,id,Time.timeAsDouble);break;case 2:ok=rules.PutOnPlate(slot,id);break;}feedback[slot]=ok?"Done":kind<0?"Move closer to food / station / your plate":"Cannot use: check hands, recipe, cooking time or plate owner";if(ok&&session.State.bots[slot]){if(kind==0)aiPickups++;if(kind==1){aiCooking++;if(rules.Players[slot].held>=0)aiCookedTakes++;}if(kind==2)aiPlates++;}
+ if(ok)Debug.Log("[PVP] INTERACT slot="+slot+" kind="+kind+" id="+id);}
  void Publish(){world=new WorldFrame{players=session.Rules.Players,winner=session.Rules.Winner,time=Time.timeAsDouble,feedback=feedback,testStage=testStage,actors=new ActorFrame[4],foods=session.Rules.Foods.Values.Select(f=>new FoodFrame{state=f,position=foodPositions.TryGetValue(f.id,out var p)?p:Vector3.zero}).ToArray()};for(int i=0;i<4;i++)world.actors[i]=new ActorFrame{position=motors[i].transform.position,rotation=motors[i].transform.rotation,scale=motors[i].transform.localScale,knife=knives[i].TotalDegrees,respawns=respawns[i]};foreach(var id in session.State.clients)if(id!=net.LocalClientId)Send(WorldMessage,id,world);}
  void ReceiveWorld(ulong sender,FastBufferReader reader){if(net.IsServer||sender!=NetworkManager.ServerClientId||!bound)return;reader.ReadValueSafe(out string json);world=JsonUtility.FromJson<WorldFrame>(json);for(int i=0;i<4;i++){var a=world.actors[i];if(i!=local){motors[i].transform.SetPositionAndRotation(a.position,a.rotation);motors[i].transform.localScale=a.scale;}else if(respawns[i]!=a.respawns){respawns[i]=a.respawns;motors[i].Respawn(a.position);}else if(Vector3.Distance(a.position,motors[i].transform.position)>1.2f)motors[i].transform.position=a.position;knives[i].SetVisual(a.knife);}}
  void Send<T>(string name,ulong id,T value){if(net.ShutdownInProgress||net.CustomMessagingManager==null)return;using(var w=new FastBufferWriter(16384,Allocator.Temp)){w.WriteValueSafe(JsonUtility.ToJson(value));net.CustomMessagingManager.SendNamedMessage(name,id,w,NetworkDelivery.ReliableFragmentedSequenced);}}

@@ -14,7 +14,9 @@ namespace KitchenRumble.Pvp
             public ulong[] clients = new ulong[0];
             public bool[] ready = new bool[0];
             public bool running, aborted;
-            public string message = "Waiting for four players";
+            public bool[] bots = new bool[4];
+            public bool fillAI = true;
+            public string message = "1-4 human players. Host starts when everyone is ready.";
         }
         public static PvpSession Instance { get; private set; }
         public event Action<LobbyState> SessionChanged;
@@ -23,6 +25,7 @@ namespace KitchenRumble.Pvp
         public RulesConfig settings = new RulesConfig();
         NetworkManager manager;
         public NetworkManager Manager => manager;
+        bool quickSolo;
         string address = "127.0.0.1";
         readonly System.Collections.Generic.Dictionary<ulong,bool> readiness = new System.Collections.Generic.Dictionary<ulong,bool>();
         bool handlers, smoke, autoReady, smokeSucceeded; float smokeEnd;
@@ -48,6 +51,10 @@ namespace KitchenRumble.Pvp
             foreach (var knife in FindObjectsByType<SideKnife>(FindObjectsSortMode.None)) knife.enabled = false;
             foreach(var controller in FindObjectsByType<FirstPersonController>(FindObjectsSortMode.None))controller.enabled=false;
             if(Camera.main!=null){Camera.main.transform.SetParent(null,true);Camera.main.transform.position=new Vector3(0,25,-2);Camera.main.transform.LookAt(new Vector3(0,4,-11));}
+            // Keep shared collision geometry and appliance anchors identical on every peer.
+            foreach(var prop in FindObjectsByType<FryingPanMover>(FindObjectsSortMode.None))prop.enabled=false;
+            foreach(var prop in FindObjectsByType<FridgeDoors>(FindObjectsSortMode.None))prop.enabled=false;
+            foreach(var prop in FindObjectsByType<UfoFloat>(FindObjectsSortMode.None))prop.enabled=false;
             gameObject.AddComponent<PvpGame>();
             if(!Application.isBatchMode){Cursor.lockState = CursorLockMode.None; Cursor.visible = true;}
         }
@@ -55,8 +62,9 @@ namespace KitchenRumble.Pvp
         {
             var args = Environment.GetCommandLineArgs();
             smoke = Array.IndexOf(args,"-pvpSmoke") >= 0 || Array.IndexOf(args,"-pvpMatchSmoke") >= 0; smokeEnd = Time.realtimeSinceStartup + 25;
-            autoReady=smoke || Array.IndexOf(args,"-pvpReady")>=0;
-            if (Array.IndexOf(args,"-pvpHost") >= 0) Connect(true);
+            quickSolo=Array.IndexOf(args,"-pvpSolo")>=0;
+            autoReady=quickSolo || Array.IndexOf(args,"-pvpAiTest")>=0 || smoke || Array.IndexOf(args,"-pvpReady")>=0;
+            if (quickSolo || Array.IndexOf(args,"-pvpHost") >= 0) Connect(true);
             if (Array.IndexOf(args,"-pvpClient") >= 0) Connect(false);
         }
         void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
@@ -84,8 +92,9 @@ namespace KitchenRumble.Pvp
         void Connected(ulong id)
         {
             Register();
-            if (manager.IsServer) { readiness[id] = autoReady; Publish(); }
+            if (manager.IsServer) { readiness[id] = id==manager.LocalClientId || autoReady; Publish(); }
             if (autoReady && id == manager.LocalClientId) SetReady();
+            if(quickSolo && manager.IsServer && !State.running)StartMatch();
         }
         void Disconnected(ulong id)
         {
@@ -114,12 +123,24 @@ namespace KitchenRumble.Pvp
             var ids=new System.Collections.Generic.List<ulong>(readiness.Keys);ids.Sort();
             State.clients=ids.ToArray();State.ready=new bool[ids.Count];bool all=ids.Count==4;
             for(int i=0;i<ids.Count;i++){State.ready[i]=readiness[ids[i]];all &= State.ready[i];}
-            if(all&&!State.running&&!State.aborted){State.running=true;Rules=new MatchRules(settings);Rules.Start();State.message="Four-player session ready";Debug.Log("[PVP] FOUR READY / HOST RULES STARTED");}
+            if(all&&!State.running&&!State.aborted)BeginMatch();
             SessionChanged?.Invoke(State);
             if(manager.ShutdownInProgress || manager.CustomMessagingManager==null)return;
             string json=JsonUtility.ToJson(State);
             using(var writer=new FastBufferWriter(4096,Allocator.Temp))
             {writer.WriteValueSafe(json);foreach(ulong id in ids)if(id!=manager.LocalClientId)manager.CustomMessagingManager.SendNamedMessage(Snapshot,id,writer,NetworkDelivery.ReliableSequenced);}
+        }
+        void BeginMatch()
+        {
+            for(int i=0;i<4;i++)State.bots[i]=i>=State.clients.Length&&State.fillAI;
+            State.running=true;Rules=new MatchRules(settings);Rules.Start();State.message="Match started";
+            Debug.Log("[PVP] MATCH START humans="+State.clients.Length+" AI="+(State.fillAI?4-State.clients.Length:0));
+        }
+        void StartMatch()
+        {
+            if(!manager.IsServer||State.running||State.aborted||readiness.Count<1)return;
+            foreach(var ready in readiness.Values)if(!ready){State.message="Waiting for connected players to ready";Publish();return;}
+            BeginMatch();Publish();
         }
         void ReceiveState(ulong sender,FastBufferReader reader)
         {
@@ -130,6 +151,8 @@ namespace KitchenRumble.Pvp
         }
         void Update()
         {
+            var args=Environment.GetCommandLineArgs();
+            if(manager.IsServer&&!State.running&&!State.aborted&&Array.IndexOf(args,"-pvpAiTest")>=0&&Time.realtimeSinceStartup>3){int expected=1;int at=Array.IndexOf(args,"-pvpHumans");if(at>=0&&at+1<args.Length)int.TryParse(args[at+1],out expected);if(State.clients.Length==expected)StartMatch();}
             smokeSucceeded |= State.running;
             if(smoke && Array.IndexOf(Environment.GetCommandLineArgs(),"-pvpMatchSmoke")<0 && (Time.realtimeSinceStartup>smokeEnd || smokeSucceeded && Time.realtimeSinceStartup>12))
             {Debug.Log(smokeSucceeded?"[PVP] SESSION SMOKE PASS":"[PVP] SESSION SMOKE FAIL");Application.Quit(smokeSucceeded?0:2);}
@@ -138,15 +161,21 @@ namespace KitchenRumble.Pvp
         {
             if(State.running)return;
             GUILayout.BeginArea(new Rect(20,20,430,340),GUI.skin.box);
-            GUILayout.Label("Kitchen Rumble / four-player LAN setup");
+            GUILayout.Label("Kitchen Rumble / 1-4 players + AI");
             if(!manager.IsListening)
-            {GUILayout.Label("Host IP / UDP 7777");address=GUILayout.TextField(address);if(GUILayout.Button("Host"))Connect(true);if(GUILayout.Button("Join"))Connect(false);}
+            {GUILayout.Label("Host IP / UDP 7777");address=GUILayout.TextField(address);if(GUILayout.Button("Solo vs 3 AI")){quickSolo=true;Connect(true);}if(GUILayout.Button("Host room (1-4 players)"))Connect(true);if(GUILayout.Button("Join"))Connect(false);}
             else
             {
                 GUILayout.Label(State.message);
                 for(int i=0;i<State.clients.Length;i++)GUILayout.Label("Player "+(i+1)+" / "+(Ingredient)i+" / "+(State.ready[i]?"READY":"waiting"));
                 if(!State.running&&!State.aborted&&GUILayout.Button("Ready"))SetReady();
-                GUILayout.Label("Four players ready = start. WASD / Mouse / Space / Shift / LMB / E");
+                if(manager.IsServer&&!State.aborted){
+                    bool fill=GUILayout.Toggle(State.fillAI,"Fill empty seats with AI opponents");
+                    if(fill!=State.fillAI){State.fillAI=fill;Publish();}
+                    GUILayout.Label("Humans: "+State.clients.Length+" / 4    AI: "+(State.fillAI?4-State.clients.Length:0));
+                    if(!State.fillAI)GUILayout.Label("Empty seats become ingredient dummies (practice mode).");
+                    if(GUILayout.Button("Start match now"))StartMatch();
+                }else GUILayout.Label("Ready up, then wait for the host to start.");
             }
             GUILayout.EndArea();
         }
