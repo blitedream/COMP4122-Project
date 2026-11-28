@@ -4,7 +4,7 @@ Checkout: D:/Unity/COMP4122-PVP. Branch: codex/pvp-multiplayer.
 Unity 6000.3.10f1 / URP 17.3 / Input System 1.18 / NGO 2.13.2. Render Graph enabled.
 
 Implemented:
-- LAN lobby for 1-4 humans, a Solo vs 3 AI shortcut, host-controlled start, optional AI fill, fixed ingredient slots and disconnect-abort. Empty seats without AI are ingredient practice dummies.
+- LAN lobby for 1-4 humans, a Solo vs 3 AI shortcut, host-controlled start, zero AI by default and host-only per-bot Add/Remove controls, fixed ingredient slots and disconnect-abort. Empty seats without AI are ingredient practice dummies.
 - Host-side AI opponents use the same movement, knife contacts, food rules, cooking and plating validation. They navigate around static props and other players; no food is granted to AI.
 - Legacy automatic pan, fridge-door and prop animations are disabled before the lobby to keep collision geometry and appliance anchors identical on every peer.
 - Real kitchen scene (1.unity), local third-person camera and predicted movement; host runs the same motor for authoritative player positions, charged dash and collisions.

@@ -15,7 +15,7 @@ namespace KitchenRumble.Pvp
             public bool[] ready = new bool[0];
             public bool running, aborted;
             public bool[] bots = new bool[4];
-            public bool fillAI = true;
+            public int aiCount;
             public string message = "1-4 human players. Host starts when everyone is ready.";
         }
         public static PvpSession Instance { get; private set; }
@@ -63,6 +63,7 @@ namespace KitchenRumble.Pvp
             var args = Environment.GetCommandLineArgs();
             smoke = Array.IndexOf(args,"-pvpSmoke") >= 0 || Array.IndexOf(args,"-pvpMatchSmoke") >= 0; smokeEnd = Time.realtimeSinceStartup + 25;
             quickSolo=Array.IndexOf(args,"-pvpSolo")>=0;
+            if(quickSolo)State.aiCount=3;
             autoReady=quickSolo || Array.IndexOf(args,"-pvpAiTest")>=0 || smoke || Array.IndexOf(args,"-pvpReady")>=0;
             if (quickSolo || Array.IndexOf(args,"-pvpHost") >= 0) Connect(true);
             if (Array.IndexOf(args,"-pvpClient") >= 0) Connect(false);
@@ -121,7 +122,7 @@ namespace KitchenRumble.Pvp
         void Publish()
         {
             var ids=new System.Collections.Generic.List<ulong>(readiness.Keys);ids.Sort();
-            State.clients=ids.ToArray();State.ready=new bool[ids.Count];bool all=ids.Count==4;
+            State.clients=ids.ToArray();State.aiCount=Mathf.Clamp(State.aiCount,0,4-ids.Count);State.ready=new bool[ids.Count];bool all=ids.Count==4;
             for(int i=0;i<ids.Count;i++){State.ready[i]=readiness[ids[i]];all &= State.ready[i];}
             if(all&&!State.running&&!State.aborted)BeginMatch();
             SessionChanged?.Invoke(State);
@@ -132,9 +133,9 @@ namespace KitchenRumble.Pvp
         }
         void BeginMatch()
         {
-            for(int i=0;i<4;i++)State.bots[i]=i>=State.clients.Length&&State.fillAI;
+            for(int i=0;i<4;i++)State.bots[i]=i>=State.clients.Length&&i<State.clients.Length+State.aiCount;
             State.running=true;Rules=new MatchRules(settings);Rules.Start();State.message="Match started";
-            Debug.Log("[PVP] MATCH START humans="+State.clients.Length+" AI="+(State.fillAI?4-State.clients.Length:0));
+            Debug.Log("[PVP] MATCH START humans="+State.clients.Length+" AI="+State.aiCount);
         }
         void StartMatch()
         {
@@ -152,7 +153,7 @@ namespace KitchenRumble.Pvp
         void Update()
         {
             var args=Environment.GetCommandLineArgs();
-            if(manager.IsServer&&!State.running&&!State.aborted&&Array.IndexOf(args,"-pvpAiTest")>=0&&Time.realtimeSinceStartup>3){int expected=1;int at=Array.IndexOf(args,"-pvpHumans");if(at>=0&&at+1<args.Length)int.TryParse(args[at+1],out expected);if(State.clients.Length==expected)StartMatch();}
+            if(manager.IsServer&&!State.running&&!State.aborted&&Array.IndexOf(args,"-pvpAiTest")>=0&&Time.realtimeSinceStartup>3){int expected=1;int at=Array.IndexOf(args,"-pvpHumans");if(at>=0&&at+1<args.Length)int.TryParse(args[at+1],out expected);if(State.clients.Length==expected){State.aiCount=4-expected;StartMatch();}}
             smokeSucceeded |= State.running;
             if(smoke && Array.IndexOf(Environment.GetCommandLineArgs(),"-pvpMatchSmoke")<0 && (Time.realtimeSinceStartup>smokeEnd || smokeSucceeded && Time.realtimeSinceStartup>12))
             {Debug.Log(smokeSucceeded?"[PVP] SESSION SMOKE PASS":"[PVP] SESSION SMOKE FAIL");Application.Quit(smokeSucceeded?0:2);}
@@ -163,17 +164,22 @@ namespace KitchenRumble.Pvp
             GUILayout.BeginArea(new Rect(20,20,430,340),GUI.skin.box);
             GUILayout.Label("Kitchen Rumble / 1-4 players + AI");
             if(!manager.IsListening)
-            {GUILayout.Label("Host IP / UDP 7777");address=GUILayout.TextField(address);if(GUILayout.Button("Solo vs 3 AI")){quickSolo=true;Connect(true);}if(GUILayout.Button("Host room (1-4 players)"))Connect(true);if(GUILayout.Button("Join"))Connect(false);}
+            {GUILayout.Label("Host IP / UDP 7777");address=GUILayout.TextField(address);if(GUILayout.Button("Solo vs 3 AI")){quickSolo=true;State.aiCount=3;Connect(true);}if(GUILayout.Button("Host room (1-4 players)"))Connect(true);if(GUILayout.Button("Join"))Connect(false);}
             else
             {
                 GUILayout.Label(State.message);
                 for(int i=0;i<State.clients.Length;i++)GUILayout.Label("Player "+(i+1)+" / "+(Ingredient)i+" / "+(State.ready[i]?"READY":"waiting"));
                 if(!State.running&&!State.aborted&&GUILayout.Button("Ready"))SetReady();
                 if(manager.IsServer&&!State.aborted){
-                    bool fill=GUILayout.Toggle(State.fillAI,"Fill empty seats with AI opponents");
-                    if(fill!=State.fillAI){State.fillAI=fill;Publish();}
-                    GUILayout.Label("Humans: "+State.clients.Length+" / 4    AI: "+(State.fillAI?4-State.clients.Length:0));
-                    if(!State.fillAI)GUILayout.Label("Empty seats become ingredient dummies (practice mode).");
+                    GUILayout.BeginHorizontal();
+                    GUI.enabled=State.clients.Length+State.aiCount<4;
+                    if(GUILayout.Button("+ Add AI")){State.aiCount++;Publish();}
+                    GUI.enabled=State.aiCount>0;
+                    if(GUILayout.Button("- Remove AI")){State.aiCount--;Publish();}
+                    GUI.enabled=true;
+                    GUILayout.EndHorizontal();
+                    GUILayout.Label("Humans: "+State.clients.Length+" / 4    AI: "+State.aiCount);
+                    if(State.clients.Length+State.aiCount<4)GUILayout.Label("Unused ingredient roles are non-competing practice dummies.");
                     if(GUILayout.Button("Start match now"))StartMatch();
                 }else GUILayout.Label("Ready up, then wait for the host to start.");
             }
