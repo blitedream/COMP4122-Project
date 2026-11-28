@@ -1,0 +1,710 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace KitchenRumble
+{
+    /// <summary>
+    /// Third-person move and orbit camera. Hang this on the character.
+    /// WASD moves relative to the camera. Mouse orbits around the body.
+    /// The character turns to face the direction it is moving.
+    /// Space jumps with gravity, then hover resumes near the usual float height.
+    /// Hold Shift until the charge is full, then release to dash.
+    /// Shift in the air drops the body. The dash starts after landing only if the charge was full.
+    /// Collision is the BoxCollider on this object.
+    /// </summary>
+    public class ThirdPersonController : MonoBehaviour
+    {
+        [Header("移动")]
+        [Tooltip("地面移动速度")]
+        public float moveSpeed = 4f;
+
+        [Tooltip("身体转向移动方向的快慢")]
+        public float turnSpeed = 12f;
+
+        [Header("悬浮")]
+        [Tooltip("角色原点离地面的高度")]
+        public float hoverHeight = 0.75f;
+
+        [Tooltip("上下浮动的幅度")]
+        public float hoverAmplitude = 0.12f;
+
+        [Tooltip("每秒大约起伏几次")]
+        public float hoverFrequency = 0.32f;
+
+        [Tooltip("高度变化时跟上的快慢，越小越飘")]
+        public float hoverSmoothTime = 0.22f;
+
+        [Header("跳跃")]
+        [Tooltip("从悬浮高度再往上跳的高度")]
+        public float jumpHeight = 1.2f;
+
+        [Tooltip("下落加速度。跳起来和掉出地面时都用这个")]
+        public float gravity = 20f;
+
+        [Header("冲刺")]
+        [Tooltip("按下 Shift 时，沿身体正前方向前冲的距离")]
+        public float dashDistance = 3f;
+
+        [Tooltip("冲完这段距离要花的时间")]
+        public float dashDuration = 0.15f;
+
+        [Tooltip("冲完之后要隔多久才能再冲。以后做体力条时，改 CanDash")]
+        public float dashCooldown = 0.4f;
+
+        [Tooltip("必须按住这么久才算蓄满，松手才会冲")]
+        public float dashChargeTime = 0.7f;
+
+        [Tooltip("蓄力时身体压到原来高度的多少。1 是不压")]
+        public float dashChargeSquash = 0.55f;
+
+        [Tooltip("压低时底部再往地面沉多少")]
+        public float dashChargeDip = 0.08f;
+
+        [Tooltip("冲刺时视野在原来的基础上拉开多少度")]
+        public float dashFovKick = 24f;
+
+        [Tooltip("冲刺结束后视野收回的快慢，越大越快")]
+        public float dashFovRecover = 8f;
+
+        [Header("视角")]
+        [Tooltip("鼠标每像素转过的角度")]
+        public float lookSensitivity = 0.15f;
+
+        [Tooltip("相机最低俯仰")]
+        public float minPitch = -10f;
+
+        [Tooltip("相机最高俯仰")]
+        public float maxPitch = 60f;
+
+        [Tooltip("相机对准身体的位置，相对角色原点。对准身体中部时，人物会在屏幕中间")]
+        public Vector3 aimOffset = new Vector3(0f, 0.45f, 0f);
+
+        [Tooltip("相机距离")]
+        public float cameraDistance = 2.4f;
+
+        public float minDistance = 1.15f;
+        public float maxDistance = 8f;
+
+        [Tooltip("滚轮每一格拉近或拉远的距离")]
+        public float scrollStep = 0.6f;
+
+        [Tooltip("相机跟上角色的快慢")]
+        public float followSharpness = 14f;
+
+        [Tooltip("相机避开墙面时的探测半径")]
+        public float collisionRadius = 0.2f;
+
+        [Tooltip("留空则使用主相机")]
+        public Transform cameraTransform;
+
+        BoxCollider body;
+        Vector3 planar;
+        float hoverVelocity;
+        bool airborne;
+        float dashRemaining;
+        float dashCooldownLeft;
+        float chargeTime;
+        bool charging;
+        bool dropToDash;
+        Vector3 dashDirection;
+        Vector3 baseScale = Vector3.one;
+        float bodyBottomLocal = -0.35f;
+        float squashAmount = 1f;
+        Camera viewCamera;
+        float restFov = 60f;
+        float fovOffset;
+        float fovKick;
+        bool fovReady;
+        float yaw;
+        float pitch = 18f;
+        float wavePhase;
+        float noiseSeed;
+        readonly Collider[] overlapBuffer = new Collider[32];
+
+        public FoodFacePose CurrentPose
+        {
+            get
+            {
+                if (dashRemaining > 0f)
+                    return FoodFacePose.Dash;
+                if (airborne)
+                    return hoverVelocity >= 0f ? FoodFacePose.Jump : FoodFacePose.Fall;
+                if (charging)
+                    return FoodFacePose.Charge;
+                return FoodFacePose.Idle;
+            }
+        }
+
+        void Reset()
+        {
+            body = GetComponent<BoxCollider>();
+            if (body == null)
+                body = gameObject.AddComponent<BoxCollider>();
+            body.enabled = true;
+        }
+
+        void Awake()
+        {
+            CharacterController capsule = GetComponent<CharacterController>();
+            if (capsule != null)
+                capsule.enabled = false;
+
+            body = GetComponent<BoxCollider>();
+            if (body != null)
+                body.enabled = true;
+
+            if (cameraTransform == null && Camera.main != null)
+                cameraTransform = Camera.main.transform;
+
+            yaw = transform.eulerAngles.y;
+            if (cameraTransform != null)
+                yaw = cameraTransform.eulerAngles.y;
+
+            wavePhase = Random.Range(0f, Mathf.PI * 2f);
+            noiseSeed = Random.Range(0f, 100f);
+            CacheBodyBottom();
+            if (GetComponent<FoodFace>() == null)
+                gameObject.AddComponent<FoodFace>();
+        }
+
+        void OnEnable()
+        {
+            if (!Application.isPlaying)
+                return;
+
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        void OnDisable()
+        {
+            if (fovReady && viewCamera != null)
+                viewCamera.fieldOfView = restFov;
+            transform.localScale = baseScale;
+        }
+
+        void Update()
+        {
+            Keyboard keyboard = Keyboard.current;
+            Mouse mouse = Mouse.current;
+
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+
+            Look(mouse);
+            Move(keyboard);
+        }
+
+        void LateUpdate()
+        {
+            ApplyBodyPress();
+
+            if (cameraTransform == null)
+                return;
+
+            Quaternion orbit = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 focus = transform.position + aimOffset;
+            Vector3 desired = focus + orbit * new Vector3(0f, 0f, -cameraDistance);
+            desired = PullOutOfWalls(focus, desired);
+
+            float t = 1f - Mathf.Exp(-followSharpness * Time.deltaTime);
+            cameraTransform.position = Vector3.Lerp(cameraTransform.position, desired, t);
+            Vector3 toFocus = focus - cameraTransform.position;
+            if (toFocus.sqrMagnitude > 0.0001f)
+                cameraTransform.rotation = Quaternion.LookRotation(toFocus, Vector3.up);
+
+            ApplyFov();
+        }
+
+        void Look(Mouse mouse)
+        {
+            if (mouse == null || Cursor.lockState != CursorLockMode.Locked)
+                return;
+
+            Vector2 delta = mouse.delta.ReadValue() * lookSensitivity;
+            yaw += delta.x;
+            pitch = Mathf.Clamp(pitch - delta.y, minPitch, maxPitch);
+
+            float notches = mouse.scroll.ReadValue().y / 120f;
+            cameraDistance = Mathf.Clamp(cameraDistance - notches * scrollStep, minDistance, maxDistance);
+        }
+
+        void Move(Keyboard keyboard)
+        {
+            Vector2 input = Vector2.zero;
+            if (keyboard != null)
+            {
+                if (keyboard.wKey.isPressed) input.y += 1f;
+                if (keyboard.sKey.isPressed) input.y -= 1f;
+                if (keyboard.dKey.isPressed) input.x += 1f;
+                if (keyboard.aKey.isPressed) input.x -= 1f;
+            }
+
+            Quaternion facing = Quaternion.Euler(0f, yaw, 0f);
+            Vector3 wish = facing * new Vector3(input.x, 0f, input.y);
+            if (wish.sqrMagnitude > 1f)
+                wish.Normalize();
+
+            float dt = Time.deltaTime;
+            if (dashCooldownLeft > 0f)
+                dashCooldownLeft = Mathf.Max(0f, dashCooldownLeft - dt);
+
+            UpdateCharge(keyboard, dt);
+            UpdateSquash(dt);
+
+            if (dashRemaining <= 0f && wish.sqrMagnitude > 0.001f)
+            {
+                Quaternion face = Quaternion.LookRotation(wish, Vector3.up);
+                float turn = 1f - Mathf.Exp(-turnSpeed * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, face, turn);
+            }
+
+            if (charging && !airborne)
+                wish = Vector3.zero;
+
+            planar = Vector3.MoveTowards(planar, wish * moveSpeed, 24f * dt);
+
+            bool grounded = TryGetGround(out float groundY);
+            if (!airborne && grounded && keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
+            {
+                airborne = true;
+                hoverVelocity = Mathf.Sqrt(2f * gravity * Mathf.Max(0f, jumpHeight));
+            }
+
+            if (!airborne && !grounded)
+                airborne = true;
+
+            Vector3 velocity = HorizontalVelocity(dt);
+            if (airborne)
+            {
+                hoverVelocity -= gravity * dt;
+                if (airborne && (dropToDash || charging))
+                {
+                    if (hoverVelocity > 0f)
+                        hoverVelocity = 0f;
+                    hoverVelocity -= gravity * dt;
+                }
+
+                velocity.y = hoverVelocity;
+                if (grounded && hoverVelocity <= 0f && transform.position.y <= groundY + hoverHeight + 0.08f)
+                {
+                    airborne = false;
+                    hoverVelocity = 0f;
+                    if (dropToDash)
+                        BeginDash();
+                }
+            }
+
+            if (!airborne && grounded)
+            {
+                float crouch = 1f - squashAmount;
+                float bob = HoverBob() * (1f - crouch);
+                float dip = crouch * (Mathf.Abs(bodyBottomLocal) + dashChargeDip);
+                float targetY = groundY + hoverHeight - dip + bob;
+                float nextY = Mathf.SmoothDamp(transform.position.y, targetY, ref hoverVelocity, hoverSmoothTime);
+                velocity.y = (nextY - transform.position.y) / Mathf.Max(dt, 0.0001f);
+            }
+
+            MoveBody(velocity * dt);
+        }
+
+        void MoveBody(Vector3 delta)
+        {
+            const float skin = 0.03f;
+            if (body == null)
+            {
+                transform.position += delta;
+                return;
+            }
+
+            // A cast that starts inside a mesh does not see that mesh, so get out before moving deeper.
+            Vector3 incoming = delta;
+            if (OverlapsNow())
+                PushOut(incoming.sqrMagnitude > 0.0001f ? -incoming : Vector3.up);
+
+            Vector3 start = transform.position;
+            for (int i = 0; i < 3 && delta.sqrMagnitude > 0.0000001f; i++)
+            {
+                if (!TrySweep(delta, skin, out RaycastHit hit))
+                {
+                    transform.position += delta;
+                    delta = Vector3.zero;
+                    break;
+                }
+
+                if (hit.normal.sqrMagnitude < 0.01f)
+                    break;
+
+                Vector3 direction = delta.normalized;
+                float travel = hit.distance - skin;
+                if (travel > 0f)
+                    transform.position += direction * Mathf.Min(travel, delta.magnitude);
+                else
+                    transform.position += hit.normal * (-travel);
+
+                Vector3 leftover = delta - direction * Mathf.Max(travel, 0f);
+                delta = Vector3.ProjectOnPlane(leftover, hit.normal);
+            }
+
+            if (!OverlapsNow())
+                return;
+
+            transform.position = start;
+            if (OverlapsNow())
+                PushOut(incoming.sqrMagnitude > 0.0001f ? -incoming : Vector3.up);
+        }
+
+        bool TrySweep(Vector3 delta, float skin, out RaycastHit closest)
+        {
+            closest = default;
+            if (body == null || delta.sqrMagnitude < 0.0000001f)
+                return false;
+
+            Vector3 center = transform.TransformPoint(body.center);
+            float distance = delta.magnitude;
+            Vector3 direction = delta / distance;
+            RaycastHit[] hits = Physics.BoxCastAll(center, FullHalf(), direction, transform.rotation, distance + skin, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (IsOwnCollider(hits[i].collider))
+                    continue;
+                if (hits[i].distance >= best)
+                    continue;
+
+                best = hits[i].distance;
+                closest = hits[i];
+                found = true;
+            }
+
+            return found;
+        }
+
+        Vector3 FullHalf()
+        {
+            Vector3 scale = transform.lossyScale;
+            return new Vector3(
+                Mathf.Abs(body.size.x * scale.x),
+                Mathf.Abs(body.size.y * scale.y),
+                Mathf.Abs(body.size.z * scale.z)) * 0.5f;
+        }
+
+        bool OverlapsNow()
+        {
+            return OverlapsAt(transform.position);
+        }
+
+        bool OverlapsAt(Vector3 position)
+        {
+            Vector3 center = position + transform.TransformVector(body.center);
+            Vector3 half = Vector3.Max(FullHalf() - Vector3.one * 0.008f, Vector3.one * 0.01f);
+            int count = Physics.OverlapBoxNonAlloc(center, half, overlapBuffer, transform.rotation, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!IsOwnCollider(overlapBuffer[i]))
+                    return true;
+            }
+
+            return false;
+        }
+
+        bool IsOwnCollider(Collider collider)
+        {
+            if (collider == null || collider == body || collider.isTrigger)
+                return true;
+
+            Transform hitTransform = collider.transform;
+            return hitTransform == transform || hitTransform.IsChildOf(transform);
+        }
+
+        void PushOut(Vector3 preferred)
+        {
+            Vector3 stuck = transform.position;
+            Vector3 pref = preferred.sqrMagnitude > 0.0001f ? preferred.normalized : Vector3.up;
+            Vector3[] dirs =
+            {
+                Vector3.up,
+                pref,
+                -transform.forward,
+                transform.forward,
+                transform.right,
+                -transform.right,
+                (Vector3.up + pref).normalized,
+                (Vector3.up - transform.forward).normalized
+            };
+
+            float best = float.MaxValue;
+            Vector3 bestPos = stuck;
+            const float maxOut = 1.25f;
+            for (int i = 0; i < dirs.Length; i++)
+            {
+                Vector3 dir = dirs[i];
+                if (dir.sqrMagnitude < 0.0001f)
+                    continue;
+
+                dir.Normalize();
+                if (!TryClearDistance(stuck, dir, maxOut, out float dist))
+                    continue;
+                if (dist >= best)
+                    continue;
+
+                best = dist;
+                bestPos = stuck + dir * dist;
+            }
+
+            if (best < float.MaxValue)
+                transform.position = bestPos + Vector3.up * 0.01f;
+        }
+
+        bool TryClearDistance(Vector3 origin, Vector3 dir, float maxDistance, out float dist)
+        {
+            dist = 0f;
+            if (OverlapsAt(origin + dir * maxDistance))
+                return false;
+
+            float lo = 0f;
+            float hi = maxDistance;
+            for (int i = 0; i < 8; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (OverlapsAt(origin + dir * mid))
+                    lo = mid;
+                else
+                    hi = mid;
+            }
+
+            dist = hi;
+            return true;
+        }
+
+        float BodyClearance()
+        {
+            if (body == null)
+                return 0.2f;
+
+            return Mathf.Max(body.size.x, body.size.z) * 0.5f;
+        }
+
+        void CacheBodyBottom()
+        {
+            baseScale = transform.localScale;
+            Renderer[] renderers = GetComponentsInChildren<Renderer>();
+            bool found = false;
+            float min = 0f;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i].GetComponentInParent<Canvas>() != null)
+                    continue;
+
+                float y = transform.InverseTransformPoint(renderers[i].bounds.min).y;
+                if (found && y >= min)
+                    continue;
+
+                min = y;
+                found = true;
+            }
+
+            if (found)
+                bodyBottomLocal = min;
+        }
+
+        void UpdateSquash(float dt)
+        {
+            float target = charging ? Mathf.Lerp(1f, dashChargeSquash, ChargeAmount()) : 1f;
+            float blend = 1f - Mathf.Exp(-18f * dt);
+            squashAmount = Mathf.Lerp(squashAmount, target, blend);
+        }
+
+        void ApplyBodyPress()
+        {
+            float widen = Mathf.Lerp(1f, 1.12f, 1f - squashAmount);
+            Vector3 scale = baseScale;
+            scale.x *= widen;
+            scale.y *= squashAmount;
+            scale.z *= widen;
+            transform.localScale = scale;
+        }
+
+        bool CanDash()
+        {
+            return dashRemaining <= 0f && dashCooldownLeft <= 0f;
+        }
+
+        void UpdateCharge(Keyboard keyboard, float dt)
+        {
+            if (keyboard == null)
+            {
+                charging = false;
+                return;
+            }
+
+            bool held = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+            bool pressed = keyboard.leftShiftKey.wasPressedThisFrame || keyboard.rightShiftKey.wasPressedThisFrame;
+
+            if (!charging)
+            {
+                if (pressed && CanDash())
+                {
+                    charging = true;
+                    chargeTime = 0f;
+                }
+
+                return;
+            }
+
+            if (held)
+            {
+                chargeTime = Mathf.Min(chargeTime + dt, Mathf.Max(0f, dashChargeTime));
+                return;
+            }
+
+            charging = false;
+            if (!ChargeFull())
+            {
+                dropToDash = false;
+                return;
+            }
+
+            if (airborne)
+            {
+                dropToDash = true;
+                return;
+            }
+
+            BeginDash();
+        }
+
+        bool ChargeFull()
+        {
+            return dashChargeTime <= 0.0001f || chargeTime >= dashChargeTime - 0.0001f;
+        }
+
+        void BeginDash()
+        {
+            dropToDash = false;
+            charging = false;
+            if (!CanDash() || !ChargeFull())
+                return;
+
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.0001f)
+                return;
+
+            dashDirection = forward.normalized;
+            dashRemaining = Mathf.Max(0f, dashDistance);
+            fovKick = dashFovKick;
+        }
+
+        void ApplyFov()
+        {
+            if (viewCamera == null && cameraTransform != null)
+                viewCamera = cameraTransform.GetComponent<Camera>();
+            if (viewCamera == null)
+                return;
+
+            if (!fovReady)
+            {
+                restFov = viewCamera.fieldOfView;
+                fovReady = true;
+            }
+
+            float target = dashRemaining > 0f ? fovKick : 0f;
+            float sharpness = dashRemaining > 0f ? 28f : dashFovRecover;
+            float blend = 1f - Mathf.Exp(-sharpness * Time.deltaTime);
+            fovOffset = Mathf.Lerp(fovOffset, target, blend);
+            viewCamera.fieldOfView = restFov + fovOffset;
+        }
+
+        float ChargeAmount()
+        {
+            if (dashChargeTime <= 0.0001f)
+                return 1f;
+
+            return Mathf.Clamp01(chargeTime / dashChargeTime);
+        }
+
+        Vector3 HorizontalVelocity(float dt)
+        {
+            if (dashRemaining <= 0f)
+                return planar;
+
+            float duration = Mathf.Max(dashDuration, 0.0001f);
+            float speed = dashDistance / duration;
+            float step = Mathf.Min(dashRemaining, speed * dt);
+            dashRemaining -= step;
+            if (dashRemaining <= 0f)
+            {
+                dashRemaining = 0f;
+                dashCooldownLeft = dashCooldown;
+            }
+
+            return dashDirection * (step / Mathf.Max(dt, 0.0001f));
+        }
+
+        float HoverBob()
+        {
+            float t = Time.time;
+            float wave = Mathf.Sin(t * hoverFrequency * Mathf.PI * 2f + wavePhase);
+            float slow = Mathf.Sin(t * hoverFrequency * 0.37f * Mathf.PI * 2f + wavePhase * 1.7f);
+            float wobble = Mathf.PerlinNoise(noiseSeed, t * 0.15f) * 2f - 1f;
+            return (wave * 0.62f + slow * 0.23f + wobble * 0.15f) * hoverAmplitude;
+        }
+
+        bool TryGetGround(out float groundY)
+        {
+            groundY = 0f;
+            Vector3 origin = transform.position + Vector3.up * 0.5f;
+            RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
+            float closest = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Transform hitTransform = hits[i].transform;
+                if (hitTransform == transform || hitTransform.IsChildOf(transform))
+                    continue;
+                if (hits[i].distance >= closest)
+                    continue;
+
+                closest = hits[i].distance;
+                groundY = hits[i].point.y;
+                found = true;
+            }
+
+            return found;
+        }
+
+        Vector3 PullOutOfWalls(Vector3 focus, Vector3 desired)
+        {
+            Vector3 offset = desired - focus;
+            float length = offset.magnitude;
+            if (length < 0.001f)
+                return desired;
+
+            float clearance = BodyClearance() + collisionRadius + 0.05f;
+            if (length <= clearance)
+                return desired;
+
+            Vector3 direction = offset / length;
+            Vector3 origin = focus + direction * clearance;
+            float travel = length - clearance;
+            if (!Physics.SphereCast(origin, collisionRadius, direction, out RaycastHit hit, travel, ~0, QueryTriggerInteraction.Ignore))
+                return desired;
+
+            if (hit.transform == transform || hit.transform.IsChildOf(transform))
+                return desired;
+
+            return hit.point + hit.normal * collisionRadius;
+        }
+    }
+}
