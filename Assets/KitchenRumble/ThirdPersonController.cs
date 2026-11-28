@@ -97,6 +97,17 @@ namespace KitchenRumble
         [Tooltip("留空则使用主相机")]
         public Transform cameraTransform;
 
+        public bool CanUseDash { get; set; } = true;
+        public bool IsDashing => dashRemaining > 0f;
+        public bool NetworkDriven, LocalView = true;
+        public Vector2 NetworkMove;
+        public bool NetworkJump, NetworkShift;
+        public float NetworkYaw;
+        public float ViewYaw => yaw;
+        public long DashSerial { get; private set; }
+        public bool DashedThisFrame { get; private set; }
+        bool previousShift;
+        public void Respawn(Vector3 position) { transform.position=position; planar=Vector3.zero; hoverVelocity=0; airborne=true; dashRemaining=0; charging=false;dropToDash=false; }
         BoxCollider body;
         Vector3 planar;
         float hoverVelocity;
@@ -172,8 +183,7 @@ namespace KitchenRumble
             if (!Application.isPlaying)
                 return;
 
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            if(LocalView && !Application.isBatchMode) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         }
 
         void OnDisable()
@@ -185,8 +195,9 @@ namespace KitchenRumble
 
         void Update()
         {
-            Keyboard keyboard = Keyboard.current;
-            Mouse mouse = Mouse.current;
+            DashedThisFrame = IsDashing;
+            Keyboard keyboard = LocalView && !Application.isBatchMode ? Keyboard.current : null;
+            Mouse mouse = LocalView && !Application.isBatchMode ? Mouse.current : null;
 
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
             {
@@ -201,14 +212,16 @@ namespace KitchenRumble
             }
 
             Look(mouse);
+            if(NetworkDriven && !LocalView) yaw=NetworkYaw;
             Move(keyboard);
+            NetworkJump=false; previousShift=NetworkShift;
         }
 
         void LateUpdate()
         {
             ApplyBodyPress();
 
-            if (cameraTransform == null)
+            if (!LocalView || cameraTransform == null)
                 return;
 
             Quaternion orbit = Quaternion.Euler(pitch, yaw, 0f);
@@ -249,6 +262,7 @@ namespace KitchenRumble
                 if (keyboard.aKey.isPressed) input.x -= 1f;
             }
 
+            if(NetworkDriven) input=NetworkMove;
             Quaternion facing = Quaternion.Euler(0f, yaw, 0f);
             Vector3 wish = facing * new Vector3(input.x, 0f, input.y);
             if (wish.sqrMagnitude > 1f)
@@ -274,7 +288,7 @@ namespace KitchenRumble
             planar = Vector3.MoveTowards(planar, wish * moveSpeed, 24f * dt);
 
             bool grounded = TryGetGround(out float groundY);
-            if (!airborne && grounded && keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
+            if (!airborne && grounded && (NetworkDriven ? NetworkJump : keyboard != null && keyboard.spaceKey.wasPressedThisFrame))
             {
                 airborne = true;
                 hoverVelocity = Mathf.Sqrt(2f * gravity * Mathf.Max(0f, jumpHeight));
@@ -537,19 +551,19 @@ namespace KitchenRumble
 
         bool CanDash()
         {
-            return dashRemaining <= 0f && dashCooldownLeft <= 0f;
+            return CanUseDash && dashRemaining <= 0f && dashCooldownLeft <= 0f;
         }
 
         void UpdateCharge(Keyboard keyboard, float dt)
         {
-            if (keyboard == null)
+            if ((!NetworkDriven && keyboard == null) || !CanUseDash)
             {
-                charging = false;
+                charging = false; dropToDash=false; dashRemaining=0;
                 return;
             }
 
-            bool held = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
-            bool pressed = keyboard.leftShiftKey.wasPressedThisFrame || keyboard.rightShiftKey.wasPressedThisFrame;
+            bool held = NetworkDriven ? NetworkShift : keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+            bool pressed = NetworkDriven ? NetworkShift && !previousShift : keyboard.leftShiftKey.wasPressedThisFrame || keyboard.rightShiftKey.wasPressedThisFrame;
 
             if (!charging)
             {
@@ -601,6 +615,7 @@ namespace KitchenRumble
             if (forward.sqrMagnitude < 0.0001f)
                 return;
 
+            DashSerial++; DashedThisFrame=true;
             dashDirection = forward.normalized;
             dashRemaining = Mathf.Max(0f, dashDistance);
             fovKick = dashFovKick;

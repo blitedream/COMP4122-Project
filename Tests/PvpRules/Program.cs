@@ -1,0 +1,41 @@
+using System;
+using KitchenRumble.Pvp;
+class Program
+{
+ static int checks;
+ static void Check(bool value,string message){checks++;if(!value)throw new Exception(message);}
+ static void Main()
+ {
+  var r=new MatchRules(new RulesConfig{hitsToDrop=2,ovenSeconds=5,panSeconds=3});
+  r.AddStation(0,Ingredient.Bun);r.AddStation(1,Ingredient.Patty);
+  Check(!r.CanAttack(0),"lobby disabled");r.Start();
+  Check(r.CompleteKnifeTurn(0,0,new[]{0,1,1,2}).Count==0,"one per target per turn");
+  Check(r.Players[0].hits==0 && r.Players[1].hits==1 && r.Players[2].hits==1,"no self hit");
+  Check(r.CompleteKnifeTurn(0,0,new[]{1}).Count==0 && r.Players[1].hits==1,"duplicate turn ignored");
+  int beef=r.CompleteKnifeTurn(0,1,new[]{1})[0];
+  r.CompleteKnifeTurn(0,2,new[]{1});Check(r.Players[1].hits==0 && r.HasOutstanding(1),"outstanding blocks hits");
+  Check(r.Pickup(2,beef)&&!r.Pickup(3,beef),"unique pickup");
+  Check(!r.CanAttack(2)&&!r.PutOnPlate(2,2),"held raw cannot fight or plate");
+  Check(!r.PutOnStation(2,0,10)&&r.PutOnStation(2,1,10),"correct appliance only");
+  Check(!r.TakeFromStation(3,1,12.9)&&r.TakeFromStation(3,1,13),"timed pickup by opponent");
+  Check(!r.PutOnPlate(3,2)&&r.PutOnPlate(3,3),"own plate only");
+  Check(!r.HasOutstanding(1)&&r.Players[3].plate[1],"plating frees source");
+  int cheese=r.CompleteKnifeTurn(0,3,new[]{2})[0];r.Pickup(2,cheese);
+  Check(r.DashContact(0,2,0)==cheese&&r.Players[0].held<0,"dash drops but does not steal");
+  r.Pickup(2,cheese);Check(r.DashContact(0,2,0)==-1,"same dash cannot repeat");
+  r.FallOut(2);Check(!r.HasOutstanding(2)&&r.Players[2].held<0,"fall frees held source");
+  long turn=10;
+  foreach(int source in new[]{0,2,3})
+  {
+   int attacker=source==0?1:0;
+   r.CompleteKnifeTurn(attacker,turn++,new[]{source});
+   int food=r.CompleteKnifeTurn(attacker,turn++,new[]{source})[0];
+   Check(r.Pickup(3,food),"collect missing ingredient");
+   if(source==0){Check(r.PutOnStation(3,0,20),"bake");Check(r.TakeFromStation(3,0,25),"baked ready");}
+   Check(r.PutOnPlate(3,3),"plate correct ingredient");
+  }
+  Check(r.Winner==3&&!r.CanAttack(0)&&!r.Pickup(0,999),"immediate match end");
+  r.FallOut(3);Check(r.Players[3].plate[1],"plated ingredients permanent");
+  Console.WriteLine("PASS: "+checks+" authoritative PVP rule checks");
+ }
+}

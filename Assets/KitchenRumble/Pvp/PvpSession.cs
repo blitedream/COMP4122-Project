@@ -1,0 +1,160 @@
+using System;
+using Unity.Collections;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+namespace KitchenRumble.Pvp
+{
+    // Four-client LAN session. Gameplay adapters subscribe to SessionChanged and use stable slots.
+    public sealed class PvpSession : MonoBehaviour
+    {
+        [Serializable] public sealed class LobbyState
+        {
+            public ulong[] clients = new ulong[0];
+            public bool[] ready = new bool[0];
+            public bool running, aborted;
+            public string message = "Waiting for four players";
+        }
+        public static PvpSession Instance { get; private set; }
+        public event Action<LobbyState> SessionChanged;
+        public LobbyState State { get; private set; } = new LobbyState();
+        public MatchRules Rules { get; private set; }
+        public RulesConfig settings = new RulesConfig();
+        NetworkManager manager;
+        public NetworkManager Manager => manager;
+        string address = "127.0.0.1";
+        readonly System.Collections.Generic.Dictionary<ulong,bool> readiness = new System.Collections.Generic.Dictionary<ulong,bool>();
+        bool handlers, smoke, autoReady, smokeSucceeded; float smokeEnd;
+        const string Snapshot = "pvp/lobby", Ready = "pvp/ready";
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Bootstrap()
+        {
+            if (SceneManager.GetActiveScene().name == "1" && Instance == null)
+                new GameObject("PVP LAN Session").AddComponent<PvpSession>();
+        }
+        void Awake()
+        {
+            Instance = this; Application.runInBackground = true; Application.targetFrameRate=60;
+            var transport = gameObject.AddComponent<UnityTransport>();
+            manager = gameObject.AddComponent<NetworkManager>();
+            manager.NetworkConfig = new NetworkConfig { NetworkTransport = transport, EnableSceneManagement = false, ConnectionApproval = true };
+            manager.ConnectionApprovalCallback = Approve;
+            manager.OnClientConnectedCallback += Connected;
+            manager.OnClientDisconnectCallback += Disconnected;
+            manager.OnServerStarted += Register;
+            // Prevent the handoff scene's multiple local controllers from reading the same keyboard in the lobby.
+            foreach (var controller in FindObjectsByType<ThirdPersonController>(FindObjectsSortMode.None)) controller.enabled = false;
+            foreach (var knife in FindObjectsByType<SideKnife>(FindObjectsSortMode.None)) knife.enabled = false;
+            foreach(var controller in FindObjectsByType<FirstPersonController>(FindObjectsSortMode.None))controller.enabled=false;
+            if(Camera.main!=null){Camera.main.transform.SetParent(null,true);Camera.main.transform.position=new Vector3(0,25,-2);Camera.main.transform.LookAt(new Vector3(0,4,-11));}
+            gameObject.AddComponent<PvpGame>();
+            if(!Application.isBatchMode){Cursor.lockState = CursorLockMode.None; Cursor.visible = true;}
+        }
+        void Start()
+        {
+            var args = Environment.GetCommandLineArgs();
+            smoke = Array.IndexOf(args,"-pvpSmoke") >= 0 || Array.IndexOf(args,"-pvpMatchSmoke") >= 0; smokeEnd = Time.realtimeSinceStartup + 25;
+            autoReady=smoke || Array.IndexOf(args,"-pvpReady")>=0;
+            if (Array.IndexOf(args,"-pvpHost") >= 0) Connect(true);
+            if (Array.IndexOf(args,"-pvpClient") >= 0) Connect(false);
+        }
+        void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
+        {
+            response.Approved = !State.running && !State.aborted && manager.ConnectedClientsIds.Count < 4;
+            response.CreatePlayerObject = false;
+            response.Reason = response.Approved ? "" : "Room full or round already started";
+            response.Pending = false;
+        }
+        void Register()
+        {
+            if (handlers || manager.CustomMessagingManager == null) return;
+            manager.CustomMessagingManager.RegisterNamedMessageHandler(Snapshot, ReceiveState);
+            manager.CustomMessagingManager.RegisterNamedMessageHandler(Ready, ReceiveReady);
+            handlers = true;
+        }
+        void Connect(bool host)
+        {
+            if (manager.IsListening) return;
+            manager.GetComponent<UnityTransport>().SetConnectionData(address.Trim(),7777,"0.0.0.0");
+            bool success = host ? manager.StartHost() : manager.StartClient();
+            Register();
+            if (!success) State.message = "Could not start session";
+        }
+        void Connected(ulong id)
+        {
+            Register();
+            if (manager.IsServer) { readiness[id] = autoReady; Publish(); }
+            if (autoReady && id == manager.LocalClientId) SetReady();
+        }
+        void Disconnected(ulong id)
+        {
+            if (manager.IsServer)
+            {
+                readiness.Remove(id);
+                if (State.running) { State.running=false; State.aborted=true; State.message="Player disconnected. Round stopped."; }
+                Publish();
+            }
+            else { State.running=false;State.aborted=true;State.message="Host disconnected / connection failed";SessionChanged?.Invoke(State); }
+        }
+        void SetReady()
+        {
+            if (manager.IsServer) { readiness[manager.LocalClientId]=true;Publish();return; }
+            using(var writer=new FastBufferWriter(1,Allocator.Temp))
+            {writer.WriteValueSafe((byte)1);manager.CustomMessagingManager.SendNamedMessage(Ready,NetworkManager.ServerClientId,writer,NetworkDelivery.ReliableSequenced);}
+        }
+        void ReceiveReady(ulong sender,FastBufferReader reader)
+        {
+            if(!manager.IsServer || State.running || State.aborted || !readiness.ContainsKey(sender))return;
+            if(!reader.TryBeginRead(1))return;reader.ReadValueSafe(out byte value);
+            readiness[sender]=value==1;Publish();
+        }
+        void Publish()
+        {
+            var ids=new System.Collections.Generic.List<ulong>(readiness.Keys);ids.Sort();
+            State.clients=ids.ToArray();State.ready=new bool[ids.Count];bool all=ids.Count==4;
+            for(int i=0;i<ids.Count;i++){State.ready[i]=readiness[ids[i]];all &= State.ready[i];}
+            if(all&&!State.running&&!State.aborted){State.running=true;Rules=new MatchRules(settings);Rules.Start();State.message="Four-player session ready";Debug.Log("[PVP] FOUR READY / HOST RULES STARTED");}
+            SessionChanged?.Invoke(State);
+            if(manager.ShutdownInProgress || manager.CustomMessagingManager==null)return;
+            string json=JsonUtility.ToJson(State);
+            using(var writer=new FastBufferWriter(4096,Allocator.Temp))
+            {writer.WriteValueSafe(json);foreach(ulong id in ids)if(id!=manager.LocalClientId)manager.CustomMessagingManager.SendNamedMessage(Snapshot,id,writer,NetworkDelivery.ReliableSequenced);}
+        }
+        void ReceiveState(ulong sender,FastBufferReader reader)
+        {
+            if(manager.IsServer||sender!=NetworkManager.ServerClientId)return;
+            reader.ReadValueSafe(out string json);State=JsonUtility.FromJson<LobbyState>(json);
+            SessionChanged?.Invoke(State);
+            if(State.running)Debug.Log("[PVP] CLIENT RECEIVED FOUR-PLAYER START");
+        }
+        void Update()
+        {
+            smokeSucceeded |= State.running;
+            if(smoke && Array.IndexOf(Environment.GetCommandLineArgs(),"-pvpMatchSmoke")<0 && (Time.realtimeSinceStartup>smokeEnd || smokeSucceeded && Time.realtimeSinceStartup>12))
+            {Debug.Log(smokeSucceeded?"[PVP] SESSION SMOKE PASS":"[PVP] SESSION SMOKE FAIL");Application.Quit(smokeSucceeded?0:2);}
+        }
+        void OnGUI()
+        {
+            if(State.running)return;
+            GUILayout.BeginArea(new Rect(20,20,430,340),GUI.skin.box);
+            GUILayout.Label("Kitchen Rumble / four-player LAN setup");
+            if(!manager.IsListening)
+            {GUILayout.Label("Host IP / UDP 7777");address=GUILayout.TextField(address);if(GUILayout.Button("Host"))Connect(true);if(GUILayout.Button("Join"))Connect(false);}
+            else
+            {
+                GUILayout.Label(State.message);
+                for(int i=0;i<State.clients.Length;i++)GUILayout.Label("Player "+(i+1)+" / "+(Ingredient)i+" / "+(State.ready[i]?"READY":"waiting"));
+                if(!State.running&&!State.aborted&&GUILayout.Button("Ready"))SetReady();
+                GUILayout.Label("Four players ready = start. WASD / Mouse / Space / Shift / LMB / E");
+            }
+            GUILayout.EndArea();
+        }
+        void OnDestroy()
+        {
+            if(manager!=null){manager.OnClientConnectedCallback-=Connected;manager.OnClientDisconnectCallback-=Disconnected;manager.OnServerStarted-=Register;}
+            if(Instance==this)Instance=null;
+        }
+    }
+}
+

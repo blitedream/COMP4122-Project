@@ -31,6 +31,12 @@ namespace KitchenRumble
         float stopDuration;
         float stopElapsed;
         bool attackHeld;
+        public bool CanAttack { get; set; } = true;
+        public bool NetworkDriven, NetworkAttack;
+        public event System.Action TurnCompleted;
+        public float TotalDegrees {get; private set;}
+        float previousApplied;
+        public void SetVisual(float degrees) { transform.localRotation = Quaternion.AngleAxis(degrees, localAxis.normalized) * restRotation; }
 
         public bool IsSpinning => attackHeld || stopping || speed > 1f;
 
@@ -41,7 +47,7 @@ namespace KitchenRumble
 
         void Update()
         {
-            attackHeld = Mouse.current != null && Mouse.current.leftButton.isPressed;
+            attackHeld = CanAttack && (NetworkDriven ? NetworkAttack : Mouse.current != null && Mouse.current.leftButton.isPressed);
             float fullSpeed = 360f / Mathf.Max(0.05f, secondsPerTurn);
 
             if (attackHeld)
@@ -112,7 +118,7 @@ namespace KitchenRumble
 
         void Settle()
         {
-            angle = 0f;
+            angle = 0f; previousApplied=0;
             speed = 0f;
             stopping = false;
             transform.localRotation = restRotation;
@@ -120,6 +126,10 @@ namespace KitchenRumble
 
         void Apply(float degrees)
         {
+            float delta=Mathf.Max(0,degrees-previousApplied); previousApplied=degrees;
+            int before=Mathf.FloorToInt(TotalDegrees/360f); TotalDegrees+=delta;
+            int after=Mathf.FloorToInt(TotalDegrees/360f);
+            for(int i=before;i<after;i++) TurnCompleted?.Invoke();
             Vector3 axis = localAxis.sqrMagnitude < 0.0001f ? Vector3.right : localAxis.normalized;
             transform.localRotation = Quaternion.AngleAxis(degrees, axis) * restRotation;
         }

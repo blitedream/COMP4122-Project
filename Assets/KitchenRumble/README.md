@@ -1,3 +1,5 @@
+> 当前四人联机版本请阅读工程根目录 README.md。场景为 `1.unity`，运行文件为 `Builds/KitchenPvp/KitchenPvp.exe`。以下为历史 V3 说明。
+
 # Kitchen Rumble V3 — Cel Kitchen
 
 Unity 6000.3.10f1 / Universal Render Pipeline. Windows output: `Builds/KitchenRumbleV3/KitchenRumble.exe`.

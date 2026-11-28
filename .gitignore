@@ -41,3 +41,6 @@ crashlytics-buildid.txt
 *.aab
 *.unitypackage
 _docx_build/
+
+# Unity performance-test generated machine data
+/Assets/Resources/PerformanceTestRun*.json*

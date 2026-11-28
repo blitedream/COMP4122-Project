@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+namespace KitchenRumble.Pvp
+{
+    public enum Ingredient { Bun, Patty, Cheese, Tomato }
+    public enum Location { Ground, Hand, Oven, Pan }
+    [Serializable] public sealed class RulesConfig
+    {
+        public int hitsToDrop = 3;
+        public float ovenSeconds = 5, panSeconds = 5;
+    }
+    [Serializable] public sealed class PlayerState
+    {
+        public int id, hits, held = -1;
+        public Ingredient ingredient;
+        public bool[] plate = new bool[4];
+    }
+    [Serializable] public sealed class FoodState
+    {
+        public int id, source, holder = -1, station = -1;
+        public Ingredient ingredient;
+        public bool cooked;
+        public Location location;
+        public double readyAt;
+    }
+    [Serializable] public sealed class StationState
+    {
+        public int id, food = -1;
+        public Ingredient accepts;
+    }
+    // Transport-independent authoritative state. Only the host mutates this instance.
+    // Spatial reach, knife contact and input ownership must be validated by the Unity adapter.
+    public sealed class MatchRules
+    {
+        public readonly PlayerState[] Players = new PlayerState[4];
+        public readonly Dictionary<int, FoodState> Foods = new Dictionary<int, FoodState>();
+        public readonly Dictionary<int, StationState> Stations = new Dictionary<int, StationState>();
+        readonly RulesConfig config;
+        readonly long[] lastTurn = { -1, -1, -1, -1 };
+        readonly long[] lastDash = { -1, -1, -1, -1 };
+        readonly HashSet<int>[] dashVictims = { new HashSet<int>(), new HashSet<int>(), new HashSet<int>(), new HashSet<int>() };
+        int nextFood;
+        public int Winner { get; private set; } = -1;
+        public bool Started { get; private set; }
+        public MatchRules(RulesConfig settings)
+        {
+            if (settings == null || settings.hitsToDrop < 1 || settings.ovenSeconds < 0 || settings.panSeconds < 0 || float.IsNaN(settings.ovenSeconds) || float.IsNaN(settings.panSeconds) || float.IsInfinity(settings.ovenSeconds) || float.IsInfinity(settings.panSeconds)) throw new ArgumentException("Invalid rule configuration");
+            config = new RulesConfig { hitsToDrop = settings.hitsToDrop, ovenSeconds = settings.ovenSeconds, panSeconds = settings.panSeconds };
+            for (int i = 0; i < 4; i++) Players[i] = new PlayerState { id = i, ingredient = (Ingredient)i };
+        }
+        bool Active(int player) => Started && Winner < 0 && player >= 0 && player < 4;
+        public void Start() { if (Winner < 0) Started = true; }
+        public bool CanAttack(int player) => Active(player) && Players[player].held < 0;
+        public bool HasOutstanding(int source)
+        { foreach (var food in Foods.Values) if (food.source == source) return true; return false; }
+        public void AddStation(int id, Ingredient accepts)
+        {
+            if (accepts != Ingredient.Bun && accepts != Ingredient.Patty) throw new ArgumentException("Only oven or pan");
+            Stations.Add(id, new StationState { id = id, accepts = accepts });
+        }
+        public List<int> CompleteKnifeTurn(int attacker, long turn, IEnumerable<int> contacts)
+        {
+            var spawned = new List<int>();
+            if (!CanAttack(attacker) || turn <= lastTurn[attacker]) return spawned;
+            lastTurn[attacker] = turn;
+            var unique = new HashSet<int>(contacts);
+            foreach (int target in unique)
+            {
+                if (target < 0 || target >= 4 || target == attacker || HasOutstanding(target)) continue;
+                var p = Players[target]; p.hits++;
+                if (p.hits < config.hitsToDrop) continue;
+                p.hits = 0;
+                var food = new FoodState { id = nextFood++, source = target, ingredient = p.ingredient, location = Location.Ground };
+                Foods.Add(food.id, food); spawned.Add(food.id);
+            }
+            return spawned;
+        }
+        public bool Pickup(int player, int foodId)
+        {
+            if (!CanAttack(player) || !Foods.TryGetValue(foodId, out var f) || f.location != Location.Ground) return false;
+            Players[player].held = foodId; f.holder = player; f.location = Location.Hand; return true;
+        }
+        public bool PutOnStation(int player, int stationId, double now)
+        {
+            if (!Active(player) || double.IsNaN(now) || double.IsInfinity(now) || !Stations.TryGetValue(stationId, out var station) || station.food >= 0 || !Foods.TryGetValue(Players[player].held, out var f) || f.cooked || f.ingredient != station.accepts) return false;
+            Players[player].held = -1; f.holder = -1; f.station = stationId;
+            f.location = f.ingredient == Ingredient.Bun ? Location.Oven : Location.Pan;
+            f.readyAt = now + (f.ingredient == Ingredient.Bun ? config.ovenSeconds : config.panSeconds);
+            station.food = f.id; return true;
+        }
+        public bool TakeFromStation(int player, int stationId, double now)
+        {
+            if (!CanAttack(player) || double.IsNaN(now) || double.IsInfinity(now) || !Stations.TryGetValue(stationId, out var station) || !Foods.TryGetValue(station.food, out var f) || now < f.readyAt) return false;
+            station.food = -1; f.station = -1; f.cooked = true; f.location = Location.Hand; f.holder = player; Players[player].held = f.id; return true;
+        }
+        public bool PutOnPlate(int player, int plateOwner)
+        {
+            if (!Active(player) || player != plateOwner || !Foods.TryGetValue(Players[player].held, out var f)) return false;
+            int kind = (int)f.ingredient;
+            if (Players[player].plate[kind] || (kind < 2 && !f.cooked)) return false;
+            Players[player].plate[kind] = true; Players[player].held = -1; Foods.Remove(f.id);
+            bool complete = true; foreach (bool layer in Players[player].plate) complete &= layer;
+            if (complete) Winner = player;
+            return true;
+        }
+        public int DashContact(int attacker, int target, long dash)
+        {
+            if (!CanAttack(attacker) || target < 0 || target >= 4 || target == attacker || dash < lastDash[attacker]) return -1;
+            if (dash > lastDash[attacker]) { lastDash[attacker] = dash; dashVictims[attacker].Clear(); }
+            if (!dashVictims[attacker].Add(target)) return -1;
+            int id = Players[target].held;
+            if (id < 0) return -1;
+            Players[target].held = -1; Foods[id].holder = -1; Foods[id].location = Location.Ground; return id;
+        }
+        public bool LoseFood(int foodId)
+        {
+            if (Winner >= 0 || !Foods.TryGetValue(foodId, out var f)) return false;
+            if (f.holder >= 0) Players[f.holder].held = -1;
+            if (f.station >= 0) Stations[f.station].food = -1;
+            return Foods.Remove(foodId);
+        }
+        public void FallOut(int player)
+        { if (Active(player) && Players[player].held >= 0) LoseFood(Players[player].held); }
+    }
+}
