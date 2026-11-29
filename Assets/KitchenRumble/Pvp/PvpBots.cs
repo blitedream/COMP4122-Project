@@ -44,11 +44,11 @@ public sealed partial class PvpGame {
      goal=motors[opponent].transform.position;
     }
    }
-   if(Time.unscaledTime>=botPlanAt[slot]||Vector3.Distance(goal,botGoals[slot])>1){botGoals[slot]=goal;botPlanAt[slot]=Time.unscaledTime+.7f;botPaths[slot]=FindBotPath(position,goal,use?2.14f:.7f,slot,opponent);}
+   if(Time.unscaledTime>=botPlanAt[slot]||Vector3.Distance(goal,botGoals[slot])>1){botGoals[slot]=goal;botPlanAt[slot]=Time.unscaledTime+.7f;botPaths[slot]=FindBotPath(position,goal,use?1f:.7f,slot,opponent);}
    var path=botPaths[slot];while(path.Count>0&&FlatDistance(position,path[0])<.3f)path.RemoveAt(0);
    Vector3 waypoint=path.Count>0?path[0]:goal;Vector3 direction=waypoint-position;direction.y=0;
    var frame=new InputFrame{sequence=inputs[slot].sequence+1,yaw=0};
-   bool close=use?Reach(slot,goal)<2.14f:FlatDistance(position,goal)<.72f&&Mathf.Abs(position.y-goal.y)<1;
+   bool close=use?Reach(slot,goal)<1f:FlatDistance(position,goal)<.72f&&Mathf.Abs(position.y-goal.y)<1;
    if(!close&&direction.sqrMagnitude>.01f)frame.move=new Vector2(direction.normalized.x,direction.normalized.z);
    motors[slot].OverrideFacing=opponent>=0&&FlatDistance(position,goal)<1.5f;
    if(opponent>=0&&FlatDistance(position,goal)<1.3f&&Mathf.Abs(position.y-goal.y)<1){frame.attack=true;

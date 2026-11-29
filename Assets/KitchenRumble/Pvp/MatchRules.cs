@@ -6,8 +6,8 @@ namespace KitchenRumble.Pvp
     public enum Location { Ground, Hand, Oven, Pan }
     [Serializable] public sealed class RulesConfig
     {
-        public int hitsToDrop = 3;
-        public float ovenSeconds = 5, panSeconds = 5;
+        public int hitsToDrop = 50;
+        public float ovenSeconds = 30, panSeconds = 30;
     }
     [Serializable] public sealed class PlayerState
     {
@@ -75,6 +75,16 @@ namespace KitchenRumble.Pvp
             }
             return spawned;
         }
+        public int DropHeld(int player)
+        {
+            if (!Active(player) || Players[player].held < 0) return -1;
+            int id = Players[player].held;
+            if (!Foods.TryGetValue(id, out var food) || food.location != Location.Hand) return -1;
+            Players[player].held = -1;
+            food.holder = -1;
+            food.location = Location.Ground;
+            return id;
+        }
         public bool Pickup(int player, int foodId)
         {
             if (!CanAttack(player) || !Foods.TryGetValue(foodId, out var f) || f.location != Location.Ground) return false;
@@ -87,6 +97,24 @@ namespace KitchenRumble.Pvp
             f.location = f.ingredient == Ingredient.Bun ? Location.Oven : Location.Pan;
             f.readyAt = now + (f.ingredient == Ingredient.Bun ? config.ovenSeconds : config.panSeconds);
             station.food = f.id; return true;
+        }
+        public int ReleaseFinishedPan(double now) => ReleaseFinished(now, Ingredient.Patty);
+        public int ReleaseFinishedOven(double now) => ReleaseFinished(now, Ingredient.Bun);
+        int ReleaseFinished(double now, Ingredient kind)
+        {
+            if (!Started || Winner >= 0 || double.IsNaN(now) || double.IsInfinity(now)) return -1;
+            foreach (var station in Stations.Values)
+            {
+                if (station.accepts != kind || station.food < 0) continue;
+                if (!Foods.TryGetValue(station.food, out var food) || now < food.readyAt) continue;
+                station.food = -1;
+                food.station = -1;
+                food.holder = -1;
+                food.cooked = true;
+                food.location = Location.Ground;
+                return food.id;
+            }
+            return -1;
         }
         public bool TakeFromStation(int player, int stationId, double now)
         {

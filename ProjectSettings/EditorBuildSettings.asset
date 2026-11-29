@@ -6,6 +6,6 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/KitchenRumble/KitchenRumble.unity
-    guid: 95e1791cbf7936d40876f3e0eca7ad3f
+    path: Assets/KitchenRumble/1.unity
+    guid: fb3d49f9c4deff842bf28aabfb3d9942
   m_configObjects: {}

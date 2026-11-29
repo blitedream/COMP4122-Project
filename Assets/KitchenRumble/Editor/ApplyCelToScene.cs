@@ -13,7 +13,7 @@ namespace KitchenRumble.Editor
 
         static void ApplyOpenScene()
         {
-            if (SessionState.GetBool("KitchenCelSceneApplied2", false))
+            if (SessionState.GetBool("KitchenCelSceneApplied3", false))
                 return;
 
             Shader shader = Shader.Find("KitchenRumble/Cel");
@@ -21,7 +21,8 @@ namespace KitchenRumble.Editor
             if (shader == null || fallback == null)
                 return;
 
-            SessionState.SetBool("KitchenCelSceneApplied2", true);
+            SessionState.SetBool("KitchenCelSceneApplied3", true);
+            int swapped = 0;
             foreach (Renderer renderer in Object.FindObjectsOfType<Renderer>(true))
             {
                 Material[] materials = renderer.sharedMaterials;
@@ -47,6 +48,7 @@ namespace KitchenRumble.Editor
 
                     material.shader = shader;
                     EditorUtility.SetDirty(material);
+                    swapped++;
                 }
 
                 if (!changed)
@@ -55,6 +57,16 @@ namespace KitchenRumble.Editor
                 renderer.sharedMaterials = materials;
                 EditorUtility.SetDirty(renderer);
             }
+
+            var tomato = GameObject.Find("Tomato");
+            string tomatoShader = "missing";
+            if (tomato != null)
+            {
+                var renderer = tomato.GetComponentInChildren<Renderer>();
+                if (renderer != null && renderer.sharedMaterial != null && renderer.sharedMaterial.shader != null)
+                    tomatoShader = renderer.sharedMaterial.shader.name;
+            }
+            Debug.Log("[CEL] swapped " + swapped + " tomato=" + tomatoShader);
         }
     }
 }

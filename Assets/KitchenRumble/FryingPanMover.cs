@@ -27,6 +27,7 @@ namespace KitchenRumble
 
         Vector3 origin;
         Quaternion baseRotation;
+        public Vector3 RestPosition => origin;
 
         void Awake()
         {

@@ -29,6 +29,7 @@ namespace KitchenRumble.Pvp
         string address = "127.0.0.1";
         readonly System.Collections.Generic.Dictionary<ulong,bool> readiness = new System.Collections.Generic.Dictionary<ulong,bool>();
         bool handlers, smoke, autoReady, smokeSucceeded; float smokeEnd;
+        GUIStyle lobbyLabel, lobbyButton, lobbyField;
         const string Snapshot = "pvp/lobby", Ready = "pvp/ready";
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
@@ -51,9 +52,6 @@ namespace KitchenRumble.Pvp
             foreach (var knife in FindObjectsByType<SideKnife>(FindObjectsSortMode.None)) knife.enabled = false;
             foreach(var controller in FindObjectsByType<FirstPersonController>(FindObjectsSortMode.None))controller.enabled=false;
             if(Camera.main!=null){Camera.main.transform.SetParent(null,true);Camera.main.transform.position=new Vector3(0,25,-2);Camera.main.transform.LookAt(new Vector3(0,4,-11));}
-            // Keep shared collision geometry and appliance anchors identical on every peer.
-            foreach(var prop in FindObjectsByType<FryingPanMover>(FindObjectsSortMode.None))prop.enabled=false;
-            foreach(var prop in FindObjectsByType<FridgeDoors>(FindObjectsSortMode.None))prop.enabled=false;
             foreach(var prop in FindObjectsByType<UfoFloat>(FindObjectsSortMode.None))prop.enabled=false;
             gameObject.AddComponent<PvpGame>();
             if(!Application.isBatchMode){Cursor.lockState = CursorLockMode.None; Cursor.visible = true;}
@@ -158,32 +156,50 @@ namespace KitchenRumble.Pvp
             if(smoke && Array.IndexOf(Environment.GetCommandLineArgs(),"-pvpMatchSmoke")<0 && (Time.realtimeSinceStartup>smokeEnd || smokeSucceeded && Time.realtimeSinceStartup>12))
             {Debug.Log(smokeSucceeded?"[PVP] SESSION SMOKE PASS":"[PVP] SESSION SMOKE FAIL");Application.Quit(smokeSucceeded?0:2);}
         }
+        void EnsureLobbyStyles()
+        {
+            if (lobbyLabel != null) return;
+            lobbyLabel = new GUIStyle(GUI.skin.label) { fontSize = 28, wordWrap = true };
+            lobbyButton = new GUIStyle(GUI.skin.button) { fontSize = 26, fixedHeight = 52 };
+            lobbyField = new GUIStyle(GUI.skin.textField) { fontSize = 26, fixedHeight = 44 };
+        }
         void OnGUI()
         {
             if(State.running)return;
-            GUILayout.BeginArea(new Rect(20,20,430,340),GUI.skin.box);
-            GUILayout.Label("Kitchen Rumble / 1-4 players + AI");
+            EnsureLobbyStyles();
+            float scale = Mathf.Max(1.5f, Screen.height / 800f);
+            Matrix4x4 previous = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            GUILayout.BeginArea(new Rect(28, 28, 620, 560), GUI.skin.box);
+            GUILayout.Label("Kitchen Rumble / 1-4 players + AI", lobbyLabel);
             if(!manager.IsListening)
-            {GUILayout.Label("Host IP / UDP 7777");address=GUILayout.TextField(address);if(GUILayout.Button("Solo vs 3 AI")){quickSolo=true;State.aiCount=3;Connect(true);}if(GUILayout.Button("Host room (1-4 players)"))Connect(true);if(GUILayout.Button("Join"))Connect(false);}
+            {
+                GUILayout.Label("Host IP / UDP 7777", lobbyLabel);
+                address=GUILayout.TextField(address, lobbyField);
+                if(GUILayout.Button("Solo vs 3 AI", lobbyButton)){quickSolo=true;State.aiCount=3;Connect(true);}
+                if(GUILayout.Button("Host room (1-4 players)", lobbyButton))Connect(true);
+                if(GUILayout.Button("Join", lobbyButton))Connect(false);
+            }
             else
             {
-                GUILayout.Label(State.message);
-                for(int i=0;i<State.clients.Length;i++)GUILayout.Label("Player "+(i+1)+" / "+(Ingredient)i+" / "+(State.ready[i]?"READY":"waiting"));
-                if(!State.running&&!State.aborted&&GUILayout.Button("Ready"))SetReady();
+                GUILayout.Label(State.message, lobbyLabel);
+                for(int i=0;i<State.clients.Length;i++)GUILayout.Label("Player "+(i+1)+" / "+(Ingredient)i+" / "+(State.ready[i]?"READY":"waiting"), lobbyLabel);
+                if(!State.running&&!State.aborted&&GUILayout.Button("Ready", lobbyButton))SetReady();
                 if(manager.IsServer&&!State.aborted){
                     GUILayout.BeginHorizontal();
                     GUI.enabled=State.clients.Length+State.aiCount<4;
-                    if(GUILayout.Button("+ Add AI")){State.aiCount++;Publish();}
+                    if(GUILayout.Button("+ Add AI", lobbyButton)){State.aiCount++;Publish();}
                     GUI.enabled=State.aiCount>0;
-                    if(GUILayout.Button("- Remove AI")){State.aiCount--;Publish();}
+                    if(GUILayout.Button("- Remove AI", lobbyButton)){State.aiCount--;Publish();}
                     GUI.enabled=true;
                     GUILayout.EndHorizontal();
-                    GUILayout.Label("Humans: "+State.clients.Length+" / 4    AI: "+State.aiCount);
-                    if(State.clients.Length+State.aiCount<4)GUILayout.Label("Unused ingredient roles are non-competing practice dummies.");
-                    if(GUILayout.Button("Start match now"))StartMatch();
-                }else GUILayout.Label("Ready up, then wait for the host to start.");
+                    GUILayout.Label("Humans: "+State.clients.Length+" / 4    AI: "+State.aiCount, lobbyLabel);
+                    if(State.clients.Length+State.aiCount<4)GUILayout.Label("Unused ingredient roles are non-competing practice dummies.", lobbyLabel);
+                    if(GUILayout.Button("Start match now", lobbyButton))StartMatch();
+                }else GUILayout.Label("Ready up, then wait for the host to start.", lobbyLabel);
             }
             GUILayout.EndArea();
+            GUI.matrix = previous;
         }
         void OnDestroy()
         {

@@ -31,6 +31,6 @@ public sealed partial class PvpGame {
  }
  void Teleport(int slot,Vector3 p){motors[slot].Respawn(p);respawns[slot]++;}
  void Stage(int stage){testStage=stage;stageAt=Time.unscaledTime;Debug.Log("[PVP] TEST STAGE "+stage);}
- void PreparePickup(){var f=session.Rules.Foods.Values.First(x=>(int)x.ingredient==smokeKind);Vector3 spot=spawn[0]+new Vector3(1,0,-1);Drop(f.id,spot);if(groundBodies.TryGetValue(f.id,out var b)){b.position=spot;b.linearVelocity=Vector3.zero;}foreach(var other in session.Rules.Foods.Values)if(other.id!=f.id&&other.location==Location.Ground)Drop(other.id,spawn[0]+Vector3.left*3);Teleport(1,spot+new Vector3(.5f,.4f,0));Stage(3);}
+ void PreparePickup(){var f=session.Rules.Foods.Values.First(x=>(int)x.ingredient==smokeKind);Vector3 spot=spawn[0]+new Vector3(1,0,-1);Drop(f.id,spot,Vector3.forward);foodPops.Remove(f.id);if(groundBodies.TryGetValue(f.id,out var b)){b.position=spot;b.linearVelocity=Vector3.zero;}foreach(var other in session.Rules.Foods.Values)if(other.id!=f.id&&other.location==Location.Ground){Drop(other.id,spawn[0]+Vector3.left*3,Vector3.left);foodPops.Remove(other.id);}Teleport(1,spot+new Vector3(.5f,.4f,0));Stage(3);}
 }
 }

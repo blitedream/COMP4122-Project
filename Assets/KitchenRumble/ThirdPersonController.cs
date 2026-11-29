@@ -106,6 +106,7 @@ namespace KitchenRumble
         public bool NetworkJump, NetworkShift;
         public float NetworkYaw;
         public float ViewYaw => yaw;
+        public void SetYaw(float degrees) { yaw = degrees; }
         public long DashSerial { get; private set; }
         public bool DashedThisFrame { get; private set; }
         bool previousShift;

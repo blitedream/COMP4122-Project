@@ -88,6 +88,13 @@ namespace KitchenRumble
             PlaceCard();
         }
 
+        public void Refresh()
+        {
+            if (card == null)
+                return;
+            PlaceCard();
+        }
+
         void PlaceCard()
         {
             BoxCollider box = GetComponent<BoxCollider>();
