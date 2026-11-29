@@ -8,7 +8,7 @@ namespace KitchenRumble
     /// WASD moves relative to the camera. Mouse orbits around the body.
     /// The character turns to face the direction it is moving.
     /// Space jumps with gravity, then hover resumes near the usual float height.
-    /// Hold Shift until the charge is full, then release to dash.
+    /// Hold Shift until the charge is full to dash automatically.
     /// Shift in the air drops the body. The dash starts after landing only if the charge was full.
     /// Collision is the BoxCollider on this object.
     /// </summary>
@@ -99,6 +99,8 @@ namespace KitchenRumble
 
         public bool CanUseDash { get; set; } = true;
         public bool IsDashing => dashRemaining > 0f;
+        public bool IsCharging => charging;
+        public float DashChargeProgress => ChargeAmount();
         public bool NetworkDriven, LocalView = true;
         public Vector2 NetworkMove;
         public bool OverrideFacing;
@@ -582,6 +584,12 @@ namespace KitchenRumble
             if (held)
             {
                 chargeTime = Mathf.Min(chargeTime + dt, Mathf.Max(0f, dashChargeTime));
+                if (ChargeFull())
+                {
+                    charging = false;
+                    if (airborne) dropToDash = true;
+                    else BeginDash();
+                }
                 return;
             }
 

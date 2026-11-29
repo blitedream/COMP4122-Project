@@ -25,3 +25,8 @@ MonoBehaviour:
   cookedPatty: {fileID: 919132149155446097, guid: 14668bdbd4ef081479c99e4509126355, type: 3}
   oven: {fileID: 919132149155446097, guid: 547caee1107830040a021c1c832962e8, type: 3}
   pan: {fileID: 919132149155446097, guid: c2a4458b2f2eedb44927cf3f4e2bf922, type: 3}
+  portraits:
+  - {fileID: 2800000, guid: af74b9af76b247a7b725fb293e0b61d9, type: 3}
+  - {fileID: 2800000, guid: f2ec9d8cdd41457cad295a9073e9a463, type: 3}
+  - {fileID: 2800000, guid: 137d3baab0e44383acfc95c7ba5cf1ea, type: 3}
+  - {fileID: 2800000, guid: 93d36eb0184f4e538152015358317ff3, type: 3}

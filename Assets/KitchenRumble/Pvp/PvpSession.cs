@@ -29,7 +29,7 @@ namespace KitchenRumble.Pvp
         string address = "127.0.0.1";
         readonly System.Collections.Generic.Dictionary<ulong,bool> readiness = new System.Collections.Generic.Dictionary<ulong,bool>();
         bool handlers, smoke, autoReady, smokeSucceeded; float smokeEnd;
-        GUIStyle lobbyLabel, lobbyButton, lobbyField;
+        GUIStyle lobbyLabel, lobbyButton, lobbyField; Font lobbyFont; PvpLobbyView lobbyView;
         const string Snapshot = "pvp/lobby", Ready = "pvp/ready";
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
@@ -54,6 +54,9 @@ namespace KitchenRumble.Pvp
             if(Camera.main!=null){Camera.main.transform.SetParent(null,true);Camera.main.transform.position=new Vector3(0,25,-2);Camera.main.transform.LookAt(new Vector3(0,4,-11));}
             foreach(var prop in FindObjectsByType<UfoFloat>(FindObjectsSortMode.None))prop.enabled=false;
             gameObject.AddComponent<PvpGame>();
+            var lobbyPrefab = Resources.Load<PvpLobbyView>("PvpLobby");
+            lobbyView = lobbyPrefab != null ? Instantiate(lobbyPrefab) : PvpLobbyView.Create();
+            lobbyView.Bind(this);
             if(!Application.isBatchMode){Cursor.lockState = CursorLockMode.None; Cursor.visible = true;}
         }
         void Start()
@@ -156,31 +159,31 @@ namespace KitchenRumble.Pvp
             if(smoke && Array.IndexOf(Environment.GetCommandLineArgs(),"-pvpMatchSmoke")<0 && (Time.realtimeSinceStartup>smokeEnd || smokeSucceeded && Time.realtimeSinceStartup>12))
             {Debug.Log(smokeSucceeded?"[PVP] SESSION SMOKE PASS":"[PVP] SESSION SMOKE FAIL");Application.Quit(smokeSucceeded?0:2);}
         }
+        public void SetAddress(string value) { address = value; }
+        public void StartSolo() { quickSolo = true; State.aiCount = 3; Connect(true); }
+        public void EnterPractice()
+        {
+            quickSolo = true;
+            State.aiCount = 0;
+            Connect(true);
+        }
         void EnsureLobbyStyles()
         {
             if (lobbyLabel != null) return;
-            lobbyLabel = new GUIStyle(GUI.skin.label) { fontSize = 28, wordWrap = true };
-            lobbyButton = new GUIStyle(GUI.skin.button) { fontSize = 26, fixedHeight = 52 };
-            lobbyField = new GUIStyle(GUI.skin.textField) { fontSize = 26, fixedHeight = 44 };
+
+            lobbyFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "Arial" }, 28);
+            lobbyLabel = new GUIStyle(GUI.skin.label) { font = lobbyFont, fontSize = 28, wordWrap = true };
+            lobbyButton = new GUIStyle(GUI.skin.button) { font = lobbyFont, fontSize = 26, fixedHeight = 52 };
+            lobbyField = new GUIStyle(GUI.skin.textField) { font = lobbyFont, fontSize = 26, fixedHeight = 44 };
         }
         void OnGUI()
         {
-            if(State.running)return;
+            if(State.running || (!manager.IsListening && !State.aborted))return;
             EnsureLobbyStyles();
-            float scale = Mathf.Max(1.5f, Screen.height / 800f);
+            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 800f);
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
-            GUILayout.BeginArea(new Rect(28, 28, 620, 560), GUI.skin.box);
-            GUILayout.Label("Kitchen Rumble / 1-4 players + AI", lobbyLabel);
-            if(!manager.IsListening)
-            {
-                GUILayout.Label("Host IP / UDP 7777", lobbyLabel);
-                address=GUILayout.TextField(address, lobbyField);
-                if(GUILayout.Button("Solo vs 3 AI", lobbyButton)){quickSolo=true;State.aiCount=3;Connect(true);}
-                if(GUILayout.Button("Host room (1-4 players)", lobbyButton))Connect(true);
-                if(GUILayout.Button("Join", lobbyButton))Connect(false);
-            }
-            else
+            GUILayout.BeginArea(new Rect(28, 28, 620, 650));
             {
                 GUILayout.Label(State.message, lobbyLabel);
                 for(int i=0;i<State.clients.Length;i++)GUILayout.Label("Player "+(i+1)+" / "+(Ingredient)i+" / "+(State.ready[i]?"READY":"waiting"), lobbyLabel);
@@ -199,11 +202,14 @@ namespace KitchenRumble.Pvp
                 }else GUILayout.Label("Ready up, then wait for the host to start.", lobbyLabel);
             }
             GUILayout.EndArea();
+
             GUI.matrix = previous;
         }
         void OnDestroy()
         {
             if(manager!=null){manager.OnClientConnectedCallback-=Connected;manager.OnClientDisconnectCallback-=Disconnected;manager.OnServerStarted-=Register;}
+            if (lobbyFont != null) Destroy(lobbyFont);
+            if (lobbyView != null) Destroy(lobbyView.gameObject);
             if(Instance==this)Instance=null;
         }
     }
