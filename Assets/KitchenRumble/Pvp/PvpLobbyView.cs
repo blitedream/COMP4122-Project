@@ -23,9 +23,9 @@ namespace KitchenRumble.Pvp
                 fitter.aspectRatio = (float)logo.texture.width / logo.texture.height;
             }
             address.targetGraphic = address.GetComponent<Image>();
-            soloButton.onClick.AddListener(() => session.StartSolo());
-            hostButton.onClick.AddListener(() => session.EnterPractice());
-            joinButton.onClick.AddListener(() => session.EnterPractice());
+            soloButton.onClick.AddListener(() => { KitchenAudio.PlayUiClick(); session.StartSolo(); });
+            hostButton.onClick.AddListener(() => { KitchenAudio.PlayUiClick(); session.EnterPractice(); });
+            joinButton.onClick.AddListener(() => { KitchenAudio.PlayUiClick(); session.EnterPractice(); });
             address.onValueChanged.AddListener(session.SetAddress);
             if (FindFirstObjectByType<EventSystem>() == null)
                 new GameObject("Lobby Event System", typeof(EventSystem), typeof(InputSystemUIInputModule));
@@ -33,6 +33,7 @@ namespace KitchenRumble.Pvp
             if (background != null) background.gameObject.SetActive(false);
             address.gameObject.SetActive(true);
             Dress();
+            PvpCredits.AttachLobby(transform);
         }
 
         void Dress()

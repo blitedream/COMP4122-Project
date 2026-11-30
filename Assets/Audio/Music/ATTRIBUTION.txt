@@ -1,0 +1,13 @@
+"Bumbly March" — Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Official source:
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bumbly%20March.mp3
+
+In-game file: lobby_bumbly_march.wav
+Edit: decoded to 48 kHz / 24-bit stereo, trimmed, and given a 0.9 s
+tail-to-head crossfade for seamless lobby looping. No other changes.
+
+Credits are shown in the lobby CREDITS panel, the lobby footer, the match
+HUD, and CREDITS.md at the project root.

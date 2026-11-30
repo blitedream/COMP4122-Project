@@ -112,13 +112,19 @@ namespace KitchenRumble
         public float ViewYaw => yaw;
         public void SetYaw(float degrees) { yaw = degrees; }
         public long DashSerial { get; private set; }
+        public long JumpSerial { get; private set; }
+        public long LandSerial { get; private set; }
+        public float LastLandImpact { get; private set; }
+        public float LastAirTime { get; private set; }
+        public bool IsAirborne => airborne;
         public bool DashedThisFrame { get; private set; }
         bool previousShift;
-        public void Respawn(Vector3 position) { transform.position=position; planar=Vector3.zero; hoverVelocity=0; airborne=true; dashRemaining=0; charging=false;dropToDash=false; launched=false; }
+        public void Respawn(Vector3 position) { transform.position=position; planar=Vector3.zero; hoverVelocity=0; airborne=true; airborneSince=Time.time; dashRemaining=0; charging=false;dropToDash=false; launched=false; }
         BoxCollider body;
         Vector3 planar;
         float hoverVelocity;
         bool airborne;
+        float airborneSince;
         float dashRemaining;
         float dashCooldownLeft;
         float chargeTime;
@@ -150,6 +156,7 @@ namespace KitchenRumble
             dashRemaining = 0f;
             dropToDash = false;
             airborne = true;
+            airborneSince = Time.time;
             launched = true;
             planar = away * 3.2f;
             hoverVelocity = 5.5f;
@@ -332,11 +339,16 @@ namespace KitchenRumble
             if (!Locked && !airborne && grounded && (NetworkDriven ? NetworkJump : keyboard != null && keyboard.spaceKey.wasPressedThisFrame))
             {
                 airborne = true;
+                airborneSince = Time.time;
+                JumpSerial++;
                 hoverVelocity = Mathf.Sqrt(2f * gravity * Mathf.Max(0f, jumpHeight));
             }
 
             if (!airborne && !grounded)
+            {
                 airborne = true;
+                airborneSince = Time.time;
+            }
 
             Vector3 velocity = HorizontalVelocity(dt);
             if (airborne)
@@ -352,9 +364,15 @@ namespace KitchenRumble
                 velocity.y = hoverVelocity;
                 if (grounded && hoverVelocity <= 0f && transform.position.y <= groundY + hoverHeight + 0.08f)
                 {
+                    float impact = Mathf.Abs(hoverVelocity);
+                    float airTime = Time.time - airborneSince;
+                    LastLandImpact = impact;
+                    LastAirTime = airTime;
                     airborne = false;
                     hoverVelocity = 0f;
                     launched = false;
+                    if (airTime > .30f && impact > 2.5f)
+                        LandSerial++;
                     if (!Locked && dropToDash)
                         BeginDash();
                 }

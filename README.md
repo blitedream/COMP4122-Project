@@ -32,6 +32,31 @@
 
 跌出场景回到出生区，手中食材丢失，已经交盘的进度保留。玩家断线会停止本局；重开一局请重新运行游戏。
 
+## 音效与大厅音乐
+
+- 音效位于 `Assets/Audio/SFX`（58 个），大厅音乐位于 `Assets/Audio/Music`。一次性音效为 48 kHz / 24-bit 单声道 WAV，并在 Unity 中设为 PCM / DecompressOnLoad；大厅循环为 48 kHz / 24-bit 立体声、Streaming PCM。
+- 已接入实际玩法事件：按受击食材区分的刀砍命中（肉饼/面包/芝士/番茄各 3 个变体）、食材被打掉、捡起、扔掉与落地（两个独立文件）、放上煎锅、煎完掉落、炉门开/关、面包弹出、放上自己的盘子、汉堡层亮起、蓄力循环（随蓄力进度变调、松手/冲出即停）、冲出、冲刺撞掉食材、获胜、结算四层依次亮起，以及大厅按钮/准备/开始。
+- 煎锅与烤箱各有一条 2 秒无缝循环：只在对应食材真正加工时启动，按加工状态停止并淡出；同一设备只保留一个循环源，比赛结束、中断、对象销毁时都会停止。循环音量低于关键提示音。
+- 角色实际起跳时播放轻“啵/嗖”，真正落地时按面包、肉饼、芝士、番茄的材质播放不同质感，音量随落地速度变化并设上限；台阶、小幅抖动和持续接触不会重复触发。跳/落地序列通过 `JumpSerial` / `LandSerial` 复制，每个客户端只播一次。
+- 大厅低音量循环 Kevin MacLeod 的《Bumbly March》，进入比赛时 1.1 秒淡出，比赛中不播放长音乐。音效未混入原曲。
+- 署名在游戏内 **CREDITS**（大厅右下角）、大厅页脚、比赛 HUD、`CREDITS.md` 与 `Assets/Audio/Music/ATTRIBUTION.txt`：
+
+  “Bumbly March” — Kevin MacLeod (incompetech.com)
+  Licensed under Creative Commons: By Attribution 4.0
+  https://creativecommons.org/licenses/by/4.0/
+
+- 重建音效：`python Tools/Audio/sfxgen.py`；重建大厅循环：`python Tools/Audio/make_music.py`；然后在 Unity 菜单执行 **Kitchen Rumble → Rebuild Audio Catalog**。
+- 详细事件映射、音量表和导入设置见 `Docs/Audio.md`。
+
+## 粒子与特效
+
+- 特效资源统一位于 `Assets/VFX`：12 张自制粒子贴图、16 个 URP 粒子材质（当前 prefab 使用 13 个）、20 个粒子预制体、21 个 catalog key（四层结算共用 `settle.prefab`）。全部为本项目自制，没有使用第三方或网上粒子素材；URP 材质使用 Unity 内置 `Universal Render Pipeline/Particles/Unlit`。
+- 已接入实际事件：四种食材有效命中（番茄深红汁滴与黄籽独立发射器/材质、带纹理的黄色芝士条、浅红独立肉汁滴、取模型色的独立面包屑；最后一下同一材质大一档）、食材掉出、拾取、投掷、落地、放煎锅、煎完、面包弹出、烤箱开门热气、成功放盘、冲刺出发、冲刺撞掉，以及获胜结算四层与提示音同步的短星点。空挥、放置失败、提前落地不会触发。
+- 煎肉饼的持续效果拆成白烟与油滴两个独立 ParticleSystem（淡金油滴短弧落回锅面），和烤箱热浪各只有一个持久实例；由真实加工状态驱动，结束、中断、比赛结束、断线和对象销毁时停止，已有粒子自然消散。熟肉饼留在锅附近不会继续冒加工烟。
+- 一次性爆发使用对象池：预热 2–3 个/键，每键并发上限 3–4，全局同时 24 个；超出时优先保留最后一下的大喷发，其余跳过。粒子不使用 HDR、加色、阴影或灯光，透明队列 3000、按距离排序，避免过亮和盖住 HUD。
+- 粒子由与音频相同的复制状态/序列检测调用，每个客户端对同一次事件只表现一次；结算四层复用 `KitchenAudio.ResultLayerPlayed` 的四次提示音。
+- 重建贴图：`python Tools/VFX/make_vfx_textures.py`；重建材质/预制体/catalog：Unity 菜单 **Kitchen Rumble → Rebuild VFX**。详细事件表、参数和验证见 `Docs/VFX.md`。
+
 ## 开发与验证
 
 菜单 **Kitchen Rumble → Build Windows Demo** 从保存的 `1.unity` 打包到 `Builds/KitchenPvp`，不会重新生成或覆盖厨房地图。

@@ -1,0 +1,159 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b91c1edc19d0a3d418f62ad53914cc86, type: 3}
+  m_Name: PvpAudioCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::KitchenRumble.Pvp.PvpAudioCatalog
+  lobbyMusic: {fileID: 8300000, guid: e5b0dad36d44f7346a17980e941e8f48, type: 3}
+  clips:
+  - {fileID: 8300000, guid: dd8bcc680f45e834daec76ffcd730411, type: 3}
+  - {fileID: 8300000, guid: a15de8296b190c048907c3762d72033a, type: 3}
+  - {fileID: 8300000, guid: eeeee6f4061d2974487bbb7854d12c6d, type: 3}
+  - {fileID: 8300000, guid: 08d5b357a2bd0ba4f844cb280197884a, type: 3}
+  - {fileID: 8300000, guid: f1fe15d2e2958a94b8a3ecb0e413afe4, type: 3}
+  - {fileID: 8300000, guid: dae3f5aadae6b844abb5773d3f322373, type: 3}
+  - {fileID: 8300000, guid: 249a141cd8823df4398c777b4b556ed3, type: 3}
+  - {fileID: 8300000, guid: b39c50465b3b6014b8cae9b7315efb0c, type: 3}
+  - {fileID: 8300000, guid: cf0211223de16634689587b018332cc2, type: 3}
+  - {fileID: 8300000, guid: 9b6b9f7e309a7934e883a2e0608a4e48, type: 3}
+  - {fileID: 8300000, guid: 80da709848afce7419c38ebcd18e7cca, type: 3}
+  - {fileID: 8300000, guid: 4521c7a047c0e694cb086de4a87b1249, type: 3}
+  - {fileID: 8300000, guid: 56d0b932fc841954585df1fcfe615164, type: 3}
+  - {fileID: 8300000, guid: 4fe3bdfc250156e4ca50cc666102dd5d, type: 3}
+  - {fileID: 8300000, guid: 117fc3314a12b284688055be3f860ef7, type: 3}
+  - {fileID: 8300000, guid: e2ab1f22299a5254cbf165493e222805, type: 3}
+  - {fileID: 8300000, guid: 83a19994f3776404facd182029087145, type: 3}
+  - {fileID: 8300000, guid: 2004dfb8bb765c04ab85373f3f7b3bad, type: 3}
+  - {fileID: 8300000, guid: 839930fb1d2befb41995f94f1ea07bc6, type: 3}
+  - {fileID: 8300000, guid: f6b9c22ae73d5cc4c9feeaebe34cdae0, type: 3}
+  - {fileID: 8300000, guid: 146ac8c901181124485a8a52b7cdd5ed, type: 3}
+  - {fileID: 8300000, guid: 0350943078b69f44e81bd68b70fa22e2, type: 3}
+  - {fileID: 8300000, guid: 85d258b47f4df9d4cbb0ac0e15d4d85d, type: 3}
+  - {fileID: 8300000, guid: fb3a6698d1d7ffb4ea6ebb7fbf041d5b, type: 3}
+  - {fileID: 8300000, guid: 270cd7d712119724b84ddf259f0dcbc8, type: 3}
+  - {fileID: 8300000, guid: c90dec2f365dc2f4e8c91c3f5644bce6, type: 3}
+  - {fileID: 8300000, guid: 150e0a26c31068846bca62bcd2f9dd49, type: 3}
+  - {fileID: 8300000, guid: f2af7721b31ad424da6a402a1b6e69d6, type: 3}
+  - {fileID: 8300000, guid: 0eaac3a88ac98fb45a9cb1eab54d5e2f, type: 3}
+  - {fileID: 8300000, guid: 93879d72ab7259448809b2b52f483dd1, type: 3}
+  - {fileID: 8300000, guid: 4f09e35daafb4dc46b0ebd0be998b888, type: 3}
+  - {fileID: 8300000, guid: bcc6906a36ddfb446a16cfc781f69f8d, type: 3}
+  - {fileID: 8300000, guid: b429026054204894f9f2d9552ef301ca, type: 3}
+  - {fileID: 8300000, guid: c9260d8cf56330745af2893dc2d8ee2d, type: 3}
+  - {fileID: 8300000, guid: 44a81d7cd158df74f993f3e21b8115a8, type: 3}
+  - {fileID: 8300000, guid: 0446aa0eccee5f142aa2b7d142f27864, type: 3}
+  - {fileID: 8300000, guid: bd75012bae780744099d1d9dc2fe49e5, type: 3}
+  - {fileID: 8300000, guid: afae7695b8f282a4aaec2348e6a425bc, type: 3}
+  - {fileID: 8300000, guid: 589df2d2de1989944af1d5182268d173, type: 3}
+  - {fileID: 8300000, guid: 09925bad736393e498063b7948ceefda, type: 3}
+  - {fileID: 8300000, guid: 6ff8f42314bdcc9459b1483de4ee5582, type: 3}
+  - {fileID: 8300000, guid: 1c73fbbd945e18e43b98cfa8a8be5dbb, type: 3}
+  - {fileID: 8300000, guid: 35ec5a5ec064bce498df542869c8eb51, type: 3}
+  - {fileID: 8300000, guid: 7f848821e8901f44db820ea334f01a41, type: 3}
+  - {fileID: 8300000, guid: 64b79307141ff3745b6e5483edaf0224, type: 3}
+  - {fileID: 8300000, guid: 957e27f63f9d05141a8f7e41e139df3f, type: 3}
+  - {fileID: 8300000, guid: bbe83d923fc0e024d8a5fa52800beac5, type: 3}
+  - {fileID: 8300000, guid: a5980ec84bb9fcc40990efd5e9a1c769, type: 3}
+  - {fileID: 8300000, guid: 929dcd0bc7aa2a843b35f09a5937f29c, type: 3}
+  - {fileID: 8300000, guid: ddbb91c038da23d4a8af6c19f1903968, type: 3}
+  - {fileID: 8300000, guid: d43735ac8eb8fa44f8bedc5e74d1bb2c, type: 3}
+  - {fileID: 8300000, guid: 5fc8eddacc981294382fd0b618df0c8f, type: 3}
+  - {fileID: 8300000, guid: 4bbd91966ba81d94cadd609b88baaec8, type: 3}
+  - {fileID: 8300000, guid: 2d86f1abf2ab0cc4d88d70df5d8efd48, type: 3}
+  - {fileID: 8300000, guid: 8394c4bb13054ee47957aef65d49510d, type: 3}
+  - {fileID: 8300000, guid: 7a507cbb95bdf104fac59b1eadb98020, type: 3}
+  - {fileID: 8300000, guid: d7cdae4408d98674db7f82edb5dc1ebc, type: 3}
+  - {fileID: 8300000, guid: f7761a7ceea309b42b553aefa78dd0b8, type: 3}
+  - {fileID: 8300000, guid: 1ecacc812f0de18409495ff02cb9eb6c, type: 3}
+  - {fileID: 8300000, guid: 344ef6f73bdabda488a6d5cee08750c0, type: 3}
+  - {fileID: 8300000, guid: c51c78d6780189a42a54f1f9f11ee97d, type: 3}
+  - {fileID: 8300000, guid: 6bbce10dc628a3a4687c1c27cb23abd6, type: 3}
+  - {fileID: 8300000, guid: 98a2d0d4302cc21468909ebe0be61ff4, type: 3}
+  - {fileID: 8300000, guid: b8b2f0d6d8ee2c446837e30ea0c020d4, type: 3}
+  - {fileID: 8300000, guid: 9808ce2e11a244d4d87780185ca16f52, type: 3}
+  - {fileID: 8300000, guid: 0fefed8a8eb5fc64eb7844031ec35530, type: 3}
+  - {fileID: 8300000, guid: 64fa7e0704e4e634daef94b83de72bd9, type: 3}
+  - {fileID: 8300000, guid: 551f6e8300acb3747aa6ac10e08bc128, type: 3}
+  - {fileID: 8300000, guid: c7e36d3b7eb079e4d8b23b0046afc0c0, type: 3}
+  - {fileID: 8300000, guid: 4e0aaafabc7b4a44788bd88d8fe88e1b, type: 3}
+  - {fileID: 8300000, guid: 5de899a65d8b9914e8f9093c17142d2c, type: 3}
+  keys:
+  - bun_pop
+  - dash_charge
+  - dash_knock
+  - dash_launch
+  - food_drop_1
+  - food_drop_2
+  - food_drop_3
+  - food_land_bun_1
+  - food_land_bun_2
+  - food_land_bun_3
+  - food_land_cheese_1
+  - food_land_cheese_2
+  - food_land_cheese_3
+  - food_land_patty_1
+  - food_land_patty_2
+  - food_land_patty_3
+  - food_land_tomato_1
+  - food_land_tomato_2
+  - food_land_tomato_3
+  - jump_1
+  - jump_2
+  - jump_3
+  - knife_hit_1
+  - knife_hit_2
+  - knife_hit_3
+  - knife_hit_bun_1
+  - knife_hit_bun_2
+  - knife_hit_bun_3
+  - knife_hit_cheese_1
+  - knife_hit_cheese_2
+  - knife_hit_cheese_3
+  - knife_hit_patty_1
+  - knife_hit_patty_2
+  - knife_hit_patty_3
+  - knife_hit_tomato_1
+  - knife_hit_tomato_2
+  - knife_hit_tomato_3
+  - land_1
+  - land_2
+  - land_3
+  - layer_lit
+  - oven_close
+  - oven_cook_loop
+  - oven_done
+  - oven_open
+  - pan_cook_loop
+  - pan_done
+  - pan_place
+  - pickup_1
+  - pickup_2
+  - pickup_3
+  - plate_place
+  - player_land_bun_1
+  - player_land_bun_2
+  - player_land_cheese_1
+  - player_land_cheese_2
+  - player_land_patty_1
+  - player_land_patty_2
+  - player_land_tomato_1
+  - player_land_tomato_2
+  - result_1_bun
+  - result_2_patty
+  - result_3_cheese
+  - result_4_tomato
+  - throw_1
+  - throw_2
+  - ui_click_1
+  - ui_click_2
+  - ui_ready
+  - ui_start
+  - win

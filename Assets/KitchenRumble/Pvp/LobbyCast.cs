@@ -23,9 +23,12 @@ namespace KitchenRumble.Pvp
             {
                 if (gameCamera != null && gameCamera != lobbyCamera)
                 {
-                    var listener = gameCamera.GetComponent<AudioListener>();
-                    gameListener = listener != null && listener.enabled;
-                    if (listener != null) listener.enabled = false;
+                    if (KitchenAudio.Instance == null)
+                    {
+                        var listener = gameCamera.GetComponent<AudioListener>();
+                        gameListener = listener != null && listener.enabled;
+                        if (listener != null) listener.enabled = false;
+                    }
                     gameCamera.enabled = false;
                 }
                 lobbyCamera.gameObject.SetActive(true);
@@ -133,8 +136,11 @@ namespace KitchenRumble.Pvp
             if (gameCamera != null)
             {
                 gameCamera.enabled = true;
-                var listener = gameCamera.GetComponent<AudioListener>();
-                if (listener != null) listener.enabled = gameListener;
+                if (KitchenAudio.Instance == null)
+                {
+                    var listener = gameCamera.GetComponent<AudioListener>();
+                    if (listener != null) listener.enabled = gameListener;
+                }
             }
             if (lobbyCamera != null && lobbyCamera != gameCamera)
             {

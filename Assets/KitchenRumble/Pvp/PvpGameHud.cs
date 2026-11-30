@@ -150,6 +150,21 @@ namespace KitchenRumble.Pvp
             hudMessage.raycastTarget = false;
             hudMessage.horizontalOverflow = HorizontalWrapMode.Overflow;
             hudMessage.verticalOverflow = VerticalWrapMode.Overflow;
+            var creditObject = new GameObject("Music credit", typeof(RectTransform), typeof(Text));
+            creditObject.transform.SetParent(hudRoot, false);
+            var creditRect = creditObject.GetComponent<RectTransform>();
+            creditRect.anchorMin = creditRect.anchorMax = new Vector2(1f, 0f);
+            creditRect.pivot = new Vector2(1f, 0f);
+            creditRect.sizeDelta = new Vector2(760f, 20f);
+            creditRect.anchoredPosition = new Vector2(-12f, 8f);
+            var credit = creditObject.GetComponent<Text>();
+            credit.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            credit.fontSize = 11;
+            credit.alignment = TextAnchor.LowerRight;
+            credit.color = new Color(1f, 1f, 1f, .5f);
+            credit.raycastTarget = false;
+            credit.horizontalOverflow = HorizontalWrapMode.Overflow;
+            credit.text = PvpCredits.ShortLine;
         }
 
         static Material BarMaterial(Color color)

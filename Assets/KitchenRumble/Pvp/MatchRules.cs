@@ -25,6 +25,7 @@ namespace KitchenRumble.Pvp
         public bool cooked;
         public Location location;
         public double readyAt;
+        public double poppedAt;
     }
     [Serializable] public sealed class StationState
     {

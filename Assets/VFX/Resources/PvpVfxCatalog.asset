@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c037ce9ad7814ef4eb9beacbc5efc367, type: 3}
+  m_Name: PvpVfxCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::KitchenRumble.Vfx.PvpVfxCatalog
+  keys:
+  - hit_bun
+  - hit_tomato
+  - hit_patty
+  - hit_cheese
+  - land_bun
+  - land_tomato
+  - land_patty
+  - land_cheese
+  - pickup
+  - throw
+  - pan_place
+  - pan_done
+  - bun_pop
+  - oven_door
+  - plate
+  - dash
+  - dash_knock
+  - settle_bun
+  - settle_patty
+  - settle_cheese
+  - settle_tomato
+  prefabs:
+  - {fileID: 5213886770941119289, guid: b5479e3418933814c91f4a683ab661a4, type: 3}
+  - {fileID: 8995391511482410479, guid: a0bfe59c31e44054d80327307c455398, type: 3}
+  - {fileID: 3617650188555525328, guid: 5cff2d0fefbe90d449058f7c1ce7f1de, type: 3}
+  - {fileID: 870330179279192919, guid: 669cc70b65237604c9694e5c78cceb5e, type: 3}
+  - {fileID: 2545774418635231118, guid: 4ff0af68a8d64f444a3f5606ba74d782, type: 3}
+  - {fileID: 7957494906935831666, guid: 889afbc7d9e4cf04cbe123911219f54d, type: 3}
+  - {fileID: 8250325100181896690, guid: d22973711f4bfe2478f166b3888df8c2, type: 3}
+  - {fileID: 3103288765304577536, guid: e126dcd6ffee09f498c18a292cdab17c, type: 3}
+  - {fileID: 1534202631425709044, guid: 15b218e2f029cd045acd58454cdba9a5, type: 3}
+  - {fileID: 8623229350679386674, guid: f881592a256cd204f86d770b300799ed, type: 3}
+  - {fileID: 8215894514756442707, guid: 3ee13ec0a17ccce4b91b627306fc92d3, type: 3}
+  - {fileID: 3259659407332467118, guid: 4146e7710700f6c4a822707958ad34e1, type: 3}
+  - {fileID: 6056487483880253634, guid: 62c4fd9f2a3020a4abbc85f90d544c3a, type: 3}
+  - {fileID: 780541345233672789, guid: ae8a24fdbd901cd46b42984a5aebd93f, type: 3}
+  - {fileID: 7555615742932311955, guid: cd6f3168d59d7a74996f6deca56ced56, type: 3}
+  - {fileID: 5533050810302280110, guid: efa9b7913329a48479fe67eb84819a83, type: 3}
+  - {fileID: 5775373439025247076, guid: 6fd1e738470c80747aa7cdaed9f2aa71, type: 3}
+  - {fileID: 1893777923850894556, guid: 0e16f6d22ebccda41904b5c8ad403947, type: 3}
+  - {fileID: 1893777923850894556, guid: 0e16f6d22ebccda41904b5c8ad403947, type: 3}
+  - {fileID: 1893777923850894556, guid: 0e16f6d22ebccda41904b5c8ad403947, type: 3}
+  - {fileID: 1893777923850894556, guid: 0e16f6d22ebccda41904b5c8ad403947, type: 3}
+  panSmoke: {fileID: 8922315473709819935, guid: d3b79d2293e11ea43bcf32305646f624, type: 3}
+  ovenHeat: {fileID: 2425985993706558571, guid: a815792c5df04cf40a815e790facd2d2, type: 3}

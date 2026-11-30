@@ -1,4 +1,5 @@
 using UnityEngine;
+using KitchenRumble.Vfx;
 
 namespace KitchenRumble.Pvp
 {
@@ -21,7 +22,14 @@ namespace KitchenRumble.Pvp
         public bool Open
         {
             get => target > 0.5f;
-            set => target = value ? 1f : 0f;
+            set
+            {
+                float next = value ? 1f : 0f;
+                if (Mathf.Approximately(next, target)) return;
+                target = next;
+                KitchenAudio.Play(value ? "oven_open" : "oven_close", transform.position, 0.85f);
+                if (value) KitchenVfx.OvenDoor(transform.position + Vector3.up * .18f);
+            }
         }
 
         public float Amount => open;

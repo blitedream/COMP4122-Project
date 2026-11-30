@@ -5,6 +5,7 @@ using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using KitchenRumble.Vfx;
 namespace KitchenRumble.Pvp
 {
     // Four-client LAN session. Gameplay adapters subscribe to SessionChanged and use stable slots.
@@ -30,7 +31,7 @@ namespace KitchenRumble.Pvp
         string address = "127.0.0.1";
         readonly System.Collections.Generic.Dictionary<ulong,bool> readiness = new System.Collections.Generic.Dictionary<ulong,bool>();
         bool handlers, smoke, autoReady, smokeSucceeded; float smokeEnd;
-        GUIStyle lobbyLabel, lobbyButton, lobbyField; Font lobbyFont; PvpLobbyView lobbyView; EventSystem uiEvents;
+        GUIStyle lobbyLabel, lobbyButton, lobbyField, creditsLabel; Font lobbyFont; PvpLobbyView lobbyView; EventSystem uiEvents; bool creditsOpen;
         const string Snapshot = "pvp/lobby", Ready = "pvp/ready";
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
@@ -41,6 +42,10 @@ namespace KitchenRumble.Pvp
         void Awake()
         {
             Instance = this; Application.runInBackground = true; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
+            KitchenAudio.Verbose = Array.IndexOf(Environment.GetCommandLineArgs(), "-pvpAudioSmoke") >= 0 || PvpGame.EditorPlaytest;
+            KitchenAudio.Boot(gameObject);
+            KitchenVfx.Verbose = KitchenAudio.Verbose;
+            KitchenVfx.Boot(gameObject);
             var transport = gameObject.AddComponent<UnityTransport>();
             manager = gameObject.AddComponent<NetworkManager>();
             manager.NetworkConfig = new NetworkConfig { NetworkTransport = transport, EnableSceneManagement = false, ConnectionApproval = true };
@@ -67,6 +72,7 @@ namespace KitchenRumble.Pvp
             quickSolo=Array.IndexOf(args,"-pvpSolo")>=0;
             if(quickSolo)State.aiCount=3;
             autoReady=quickSolo || Array.IndexOf(args,"-pvpAiTest")>=0 || smoke || Array.IndexOf(args,"-pvpReady")>=0;
+            if (PvpGame.EditorMatchRequested || PvpGame.EditorSoloRequested) { quickSolo=true; autoReady=true; State.aiCount=3; }
             if (quickSolo || Array.IndexOf(args,"-pvpHost") >= 0) Connect(true);
             if (Array.IndexOf(args,"-pvpClient") >= 0) Connect(false);
         }
@@ -191,6 +197,7 @@ namespace KitchenRumble.Pvp
             lobbyLabel = new GUIStyle(GUI.skin.label) { font = lobbyFont, fontSize = 28, wordWrap = true };
             lobbyButton = new GUIStyle(GUI.skin.button) { font = lobbyFont, fontSize = 26, fixedHeight = 52 };
             lobbyField = new GUIStyle(GUI.skin.textField) { font = lobbyFont, fontSize = 26, fixedHeight = 44 };
+            creditsLabel = new GUIStyle(lobbyLabel) { fontSize = 18 };
         }
         void OnGUI()
         {
@@ -203,19 +210,21 @@ namespace KitchenRumble.Pvp
             {
                 GUILayout.Label(State.message, lobbyLabel);
                 for(int i=0;i<State.clients.Length;i++)GUILayout.Label("Player "+(i+1)+" / "+(Ingredient)i+" / "+(State.ready[i]?"READY":"waiting"), lobbyLabel);
-                if(!State.running&&!State.aborted&&GUILayout.Button("Ready", lobbyButton))SetReady();
+                if(!State.running&&!State.aborted&&GUILayout.Button("Ready", lobbyButton)){KitchenAudio.PlayUiReady();SetReady();}
                 if(manager.IsServer&&!State.aborted){
                     GUILayout.BeginHorizontal();
                     GUI.enabled=State.clients.Length+State.aiCount<4;
-                    if(GUILayout.Button("+ Add AI", lobbyButton)){State.aiCount++;Publish();}
+                    if(GUILayout.Button("+ Add AI", lobbyButton)){KitchenAudio.PlayUiClick();State.aiCount++;Publish();}
                     GUI.enabled=State.aiCount>0;
-                    if(GUILayout.Button("- Remove AI", lobbyButton)){State.aiCount--;Publish();}
+                    if(GUILayout.Button("- Remove AI", lobbyButton)){KitchenAudio.PlayUiClick();State.aiCount--;Publish();}
                     GUI.enabled=true;
                     GUILayout.EndHorizontal();
                     GUILayout.Label("Humans: "+State.clients.Length+" / 4    AI: "+State.aiCount, lobbyLabel);
                     if(State.clients.Length+State.aiCount<4)GUILayout.Label("Unused ingredient roles are non-competing practice dummies.", lobbyLabel);
                     if(GUILayout.Button("Start match now", lobbyButton))StartMatch();
                 }else GUILayout.Label("Ready up, then wait for the host to start.", lobbyLabel);
+                if(GUILayout.Button(creditsOpen?"Hide credits":"Credits", lobbyButton)){creditsOpen=!creditsOpen;KitchenAudio.PlayUiClick();}
+                if(creditsOpen)GUILayout.Label(PvpCredits.FullText, creditsLabel);
             }
             GUILayout.EndArea();
 

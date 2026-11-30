@@ -37,6 +37,11 @@ Desktop.ini
 # Crash / local
 sysinfo.txt
 crashlytics-buildid.txt
+
+# Tool caches / local logs
+__pycache__/
+*.pyc
+Tools/Audio/render_latest.log
 *.apk
 *.aab
 *.unitypackage

@@ -3,13 +3,13 @@ using System.Linq;
 using UnityEngine;
 namespace KitchenRumble.Pvp {
 public sealed partial class PvpGame {
- bool matchSmoke=Array.IndexOf(Environment.GetCommandLineArgs(),"-pvpMatchSmoke")>=0;
+ bool matchSmoke=Array.IndexOf(Environment.GetCommandLineArgs(),"-pvpMatchSmoke")>=0||PvpGame.EditorMatchRequested;
  int testStage;float stageAt,smokeStarted;int smokeKind;float nextTestAction;bool smokeDone;
  float nextDiagnostic;
  Vector3[] initialSmoke=new Vector3[4];
  void SmokeInput(InputFrame input){if(!matchSmoke)return;int stage=net.IsServer?testStage:world?.testStage??0;input.move=stage==1?new Vector2(.35f,0):Vector2.zero;input.yaw=0;input.jump=false;input.shift=stage==8;input.attack=stage==2;queuedInteract|=stage>=3&&stage<=6&&local==1&&Time.unscaledTime>nextTestAction;input.interact=queuedInteract;if(input.interact)nextTestAction=Time.unscaledTime+.35f;}
  void SmokeTick(){if(!matchSmoke||smokeDone)return;if(Time.realtimeSinceStartup>100){Debug.LogError("[PVP] MATCH SMOKE FAIL timeout stage="+testStage+" local="+local);smokeDone=true;Application.Quit(3);return;}if(!bound)return;
- if(world!=null&&world.winner>=0){if(smokeStarted==0)smokeStarted=Time.realtimeSinceStartup;if(Time.realtimeSinceStartup-smokeStarted>2){Debug.Log("[PVP] MATCH SMOKE PASS winner="+world.winner+" local="+local);smokeDone=true;Application.Quit(0);}return;}
+ if(world!=null&&world.winner>=0){if(smokeStarted==0)smokeStarted=Time.realtimeSinceStartup;float quitAfter=PvpGame.EditorPlaytest?5f:2f;if(Time.realtimeSinceStartup-smokeStarted>quitAfter){Debug.Log("[PVP] MATCH SMOKE PASS winner="+world.winner+" local="+local);smokeDone=true;Application.Quit(0);}return;}
  if(!net.IsServer)return;
  float age=Time.unscaledTime-stageAt;
  if(Time.unscaledTime>nextDiagnostic){nextDiagnostic=Time.unscaledTime+4;Debug.Log("[PVP] DIAG stage="+testStage+" pos="+motors[1].transform.position+" held="+session.Rules.Players[1].held+" plate="+plates[1]+" reach="+Reach(1,plates[1])+" feedback="+feedback[1]);}
