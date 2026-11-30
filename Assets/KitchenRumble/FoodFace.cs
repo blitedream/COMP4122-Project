@@ -9,7 +9,8 @@ namespace KitchenRumble
         Charge,
         Dash,
         Jump,
-        Fall
+        Fall,
+        Stun
     }
 
     /// <summary>
@@ -23,6 +24,7 @@ namespace KitchenRumble
         public string dash = "＞皿＜";
         public string jump = "Ｏ▼Ｏ";
         public string fall = "＞Д＜";
+        public string stun = "＠＿＠";
 
         [Tooltip("闭眼停多久")]
         public float blinkHold = 0.12f;
@@ -34,6 +36,15 @@ namespace KitchenRumble
         SideKnife[] knives;
         Text label;
         RectTransform card;
+        Transform faceBoard;
+        Vector3 boardNormal = Vector3.forward;
+        Vector3 boardWidth = Vector3.right;
+        Vector3 boardHeight = Vector3.up;
+        Vector2 boardScale;
+        bool flipBoardUp;
+        bool cycleFaces;
+        string cycleShown;
+        float cycleUntil = -1f;
         float cardScale = 0.0008f;
         float blinkIn;
         float punch;
@@ -50,7 +61,7 @@ namespace KitchenRumble
         void BuildCard()
         {
             Font font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "微软雅黑", "SimSun" }, 96);
-            font.RequestCharactersInTexture(idle + blink + charge + dash + jump + fall, 96, FontStyle.Bold);
+            font.RequestCharactersInTexture(idle + blink + charge + dash + jump + fall + stun, 96, FontStyle.Bold);
 
             GameObject cardObject = new GameObject("Face");
             cardObject.layer = gameObject.layer;
@@ -88,6 +99,23 @@ namespace KitchenRumble
             PlaceCard();
         }
 
+        public void UseBoard(Transform board, Vector3 normal, Vector3 width, Vector3 height, bool flipUp)
+        {
+            faceBoard = board;
+            boardNormal = normal;
+            boardWidth = width;
+            boardHeight = height;
+            flipBoardUp = flipUp;
+            Refresh();
+        }
+
+        public void CycleExpressions(int slot)
+        {
+            cycleFaces = true;
+            cycleShown = RandomFace(null);
+            cycleUntil = Time.time + 0.8f + slot * 0.45f;
+        }
+
         public void Refresh()
         {
             if (card == null)
@@ -97,6 +125,11 @@ namespace KitchenRumble
 
         void PlaceCard()
         {
+            if (faceBoard != null)
+            {
+                PlaceOnBoard();
+                return;
+            }
             BoxCollider box = GetComponent<BoxCollider>();
             float bodyWidth = 0.36f;
             if (box != null)
@@ -114,29 +147,70 @@ namespace KitchenRumble
             card.localScale = new Vector3(cardScale, cardScale, cardScale);
         }
 
+        void PlaceOnBoard()
+        {
+            Vector3 faceDir = faceBoard.TransformDirection(boardNormal);
+            Vector3 textUp = faceBoard.TransformDirection(boardHeight);
+            if (Vector3.Dot(textUp, Vector3.up) < 0f) textUp = -textUp;
+            if (flipBoardUp) textUp = -textUp;
+            card.position = faceBoard.position;
+            card.rotation = Quaternion.LookRotation(-faceDir, textUp);
+            card.localScale = Vector3.one;
+            float worldWidth = faceBoard.TransformVector(boardWidth).magnitude;
+            float worldHeight = faceBoard.TransformVector(boardHeight).magnitude;
+            Vector3 lossy = card.lossyScale;
+            boardScale = new Vector2(
+                worldWidth / (Mathf.Max(0.0001f, Mathf.Abs(lossy.x)) * card.sizeDelta.x),
+                worldHeight / (Mathf.Max(0.0001f, Mathf.Abs(lossy.y)) * card.sizeDelta.y));
+            card.localScale = new Vector3(boardScale.x, boardScale.y, 1f);
+        }
+
         void LateUpdate()
         {
             if (label == null)
                 return;
 
             FoodFacePose pose = motor != null ? motor.CurrentPose : FoodFacePose.Idle;
-            if (KnifeSpinning())
+            if (pose != FoodFacePose.Stun && KnifeSpinning())
                 pose = FoodFacePose.Dash;
             if (pose == FoodFacePose.Idle)
                 TickBlink();
             else
                 eyesShut = false;
 
-            string next = eyesShut ? blink : TextFor(pose);
+            string next = cycleFaces ? CycledText() : eyesShut ? blink : TextFor(pose);
             if (label.text != next)
             {
                 label.text = next;
-                punch = 1f;
+                punch = cycleFaces ? 0.35f : 1f;
             }
 
-            punch = Mathf.MoveTowards(punch, 0f, Time.deltaTime * 5f);
-            float scale = cardScale * Mathf.Lerp(1f, 1.28f, punch);
-            card.localScale = new Vector3(scale, scale, scale);
+            punch = Mathf.MoveTowards(punch, 0f, Time.deltaTime * (cycleFaces ? 1.4f : 5f));
+            float pulse = Mathf.Lerp(1f, cycleFaces ? 1.06f : 1.28f, punch);
+            if (faceBoard != null)
+                card.localScale = new Vector3(boardScale.x, boardScale.y, Mathf.Max(boardScale.x, boardScale.y)) * pulse;
+            else
+            {
+                float scale = cardScale * pulse;
+                if (Mathf.Abs(card.localScale.x - scale) > 0.00001f)
+                    card.localScale = new Vector3(scale, scale, scale);
+            }
+        }
+
+        string CycledText()
+        {
+            if (Time.time < cycleUntil && cycleShown != null) return cycleShown;
+            cycleShown = RandomFace(cycleShown);
+            cycleUntil = Time.time + Random.Range(1.2f, 2.6f);
+            return cycleShown;
+        }
+
+        string RandomFace(string current)
+        {
+            string[] faces = { idle, charge, dash, jump, fall, stun, blink };
+            string pick = faces[Random.Range(0, faces.Length)];
+            if (faces.Length > 1 && pick == current) pick = faces[(System.Array.IndexOf(faces, pick) + 1 + Random.Range(0, faces.Length - 1)) % faces.Length];
+            return pick;
         }
 
         void TickBlink()
@@ -171,6 +245,7 @@ namespace KitchenRumble
                 case FoodFacePose.Dash: return dash;
                 case FoodFacePose.Jump: return jump;
                 case FoodFacePose.Fall: return fall;
+                case FoodFacePose.Stun: return stun;
                 default: return idle;
             }
         }

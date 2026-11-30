@@ -3,6 +3,7 @@ using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 namespace KitchenRumble.Pvp
 {
@@ -29,7 +30,7 @@ namespace KitchenRumble.Pvp
         string address = "127.0.0.1";
         readonly System.Collections.Generic.Dictionary<ulong,bool> readiness = new System.Collections.Generic.Dictionary<ulong,bool>();
         bool handlers, smoke, autoReady, smokeSucceeded; float smokeEnd;
-        GUIStyle lobbyLabel, lobbyButton, lobbyField; Font lobbyFont; PvpLobbyView lobbyView;
+        GUIStyle lobbyLabel, lobbyButton, lobbyField; Font lobbyFont; PvpLobbyView lobbyView; EventSystem uiEvents;
         const string Snapshot = "pvp/lobby", Ready = "pvp/ready";
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
@@ -39,7 +40,7 @@ namespace KitchenRumble.Pvp
         }
         void Awake()
         {
-            Instance = this; Application.runInBackground = true; Application.targetFrameRate=60;
+            Instance = this; Application.runInBackground = true; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
             var transport = gameObject.AddComponent<UnityTransport>();
             manager = gameObject.AddComponent<NetworkManager>();
             manager.NetworkConfig = new NetworkConfig { NetworkTransport = transport, EnableSceneManagement = false, ConnectionApproval = true };
@@ -51,9 +52,9 @@ namespace KitchenRumble.Pvp
             foreach (var controller in FindObjectsByType<ThirdPersonController>(FindObjectsSortMode.None)) controller.enabled = false;
             foreach (var knife in FindObjectsByType<SideKnife>(FindObjectsSortMode.None)) knife.enabled = false;
             foreach(var controller in FindObjectsByType<FirstPersonController>(FindObjectsSortMode.None))controller.enabled=false;
-            if(Camera.main!=null){Camera.main.transform.SetParent(null,true);Camera.main.transform.position=new Vector3(0,25,-2);Camera.main.transform.LookAt(new Vector3(0,4,-11));}
             foreach(var prop in FindObjectsByType<UfoFloat>(FindObjectsSortMode.None))prop.enabled=false;
             gameObject.AddComponent<PvpGame>();
+            LobbyCast.Show();
             var lobbyPrefab = Resources.Load<PvpLobbyView>("PvpLobby");
             lobbyView = lobbyPrefab != null ? Instantiate(lobbyPrefab) : PvpLobbyView.Create();
             lobbyView.Bind(this);
@@ -153,6 +154,21 @@ namespace KitchenRumble.Pvp
         }
         void Update()
         {
+            if (lobbyView != null)
+            {
+                bool show = !manager.IsListening && !State.aborted;
+                if (uiEvents == null) uiEvents = FindFirstObjectByType<EventSystem>(FindObjectsInactive.Include);
+                if (uiEvents != null && uiEvents.gameObject.activeSelf != show)
+                {
+                    if (!show) uiEvents.SetSelectedGameObject(null);
+                    uiEvents.gameObject.SetActive(show);
+                }
+                if (lobbyView.gameObject.activeSelf != show)
+                {
+                    if (!show && lobbyView.address != null) lobbyView.address.DeactivateInputField();
+                    lobbyView.gameObject.SetActive(show);
+                }
+            }
             var args=Environment.GetCommandLineArgs();
             if(manager.IsServer&&!State.running&&!State.aborted&&Array.IndexOf(args,"-pvpAiTest")>=0&&Time.realtimeSinceStartup>3){int expected=1;int at=Array.IndexOf(args,"-pvpHumans");if(at>=0&&at+1<args.Length)int.TryParse(args[at+1],out expected);if(State.clients.Length==expected){State.aiCount=4-expected;StartMatch();}}
             smokeSucceeded |= State.running;

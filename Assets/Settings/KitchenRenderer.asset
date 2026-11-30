@@ -15,10 +15,11 @@ MonoBehaviour:
   debugShaders:
     debugReplacementPS: {fileID: 0}
     hdrDebugViewPS: {fileID: 0}
-  m_RendererFeatures: []
-  m_RendererFeatureMap: 
+  m_RendererFeatures:
+  - {fileID: 821114001}
+  m_RendererFeatureMap: 821114001
   m_UseNativeRenderPass: 0
-  postProcessData: {fileID: 0}
+  postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   xrSystemData: {fileID: 0}
   shaders:
     blitPS: {fileID: 0}
@@ -58,3 +59,15 @@ MonoBehaviour:
   m_CopyDepthMode: 1
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 1
+--- !u!114 &821114001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4e8a1d07b6f4e29a5c83f10b7d64e92, type: 3}
+  m_Name: PickupOutlineFeature
+  m_EditorClassIdentifier: Assembly-CSharp::KitchenRumble.Pvp.PickupOutlineFeature

@@ -29,6 +29,143 @@ namespace KitchenRumble.Pvp
             address.onValueChanged.AddListener(session.SetAddress);
             if (FindFirstObjectByType<EventSystem>() == null)
                 new GameObject("Lobby Event System", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            var background = transform.Find("Lobby Background");
+            if (background != null) background.gameObject.SetActive(false);
+            address.gameObject.SetActive(true);
+            Dress();
+        }
+
+        void Dress()
+        {
+            var existing = transform.Find("Lobby Card");
+            if (existing != null) Destroy(existing.gameObject);
+            logo.transform.SetParent(transform, false);
+            address.transform.SetParent(transform, false);
+            soloButton.transform.SetParent(transform, false);
+            hostButton.transform.SetParent(transform, false);
+            joinButton.transform.SetParent(transform, false);
+            var fitter = logo.GetComponent<AspectRatioFitter>();
+            if (fitter != null) fitter.enabled = false;
+            float aspect = logo.texture != null && logo.texture.height > 0 ? (float)logo.texture.width / logo.texture.height : 1.9f;
+            float logoW = 520f;
+            float logoH = logoW / aspect;
+            if (logoH > 240f) { logoH = 240f; logoW = logoH * aspect; }
+            var logoRect = logo.rectTransform;
+            logoRect.anchorMin = logoRect.anchorMax = new Vector2(0.5f, 1f);
+            logoRect.pivot = new Vector2(0.5f, 1f);
+            logoRect.sizeDelta = new Vector2(logoW, logoH);
+            logoRect.anchoredPosition = new Vector2(0f, -12f);
+            logoRect.localRotation = Quaternion.identity;
+            logoRect.localScale = Vector3.one;
+            logo.color = Color.white;
+            logo.raycastTarget = false;
+
+            var caption = transform.Find("Address Caption");
+            if (caption != null) caption.gameObject.SetActive(false);
+            var field = address.GetComponent<Image>();
+            field.sprite = null;
+            field.color = new Color(0f, 0f, 0f, 0.5f);
+            if (address.textComponent != null)
+            {
+                address.textComponent.font = MarkFont();
+                address.textComponent.fontStyle = FontStyle.Normal;
+                address.textComponent.color = new Color(0.98f, 0.95f, 0.88f);
+                address.textComponent.fontSize = 54;
+                address.textComponent.alignment = TextAnchor.MiddleCenter;
+                address.textComponent.horizontalOverflow = HorizontalWrapMode.Overflow;
+                address.textComponent.verticalOverflow = VerticalWrapMode.Overflow;
+                Edge(address.textComponent);
+                Tilt(field.gameObject);
+                Tilt(address.textComponent.gameObject);
+            }
+            Paint(soloButton, new Color(1f, 0.78f, 0.28f));
+            Paint(hostButton, new Color(0.98f, 0.95f, 0.88f));
+            Paint(joinButton, new Color(0.98f, 0.95f, 0.88f));
+            const float buttonH = 124f;
+            const float gap = 28f;
+            const float fieldH = 104f;
+            float logoLeft = (1280f - logoW) * 0.5f;
+            float width = Mathf.Min(480f, logoLeft - 56f);
+            float y = (fieldH + buttonH * 3f + gap * 3f) * 0.5f - fieldH * 0.5f;
+            Park(address.GetComponent<RectTransform>(), new Vector2(width, fieldH), y);
+            y -= fieldH * 0.5f + gap + buttonH * 0.5f;
+            Park(soloButton.GetComponent<RectTransform>(), new Vector2(width, buttonH), y);
+            y -= buttonH + gap;
+            Park(hostButton.GetComponent<RectTransform>(), new Vector2(width, buttonH), y);
+            y -= buttonH + gap;
+            Park(joinButton.GetComponent<RectTransform>(), new Vector2(width, buttonH), y);
+            var soloLabel = soloButton.GetComponentInChildren<Text>();
+            var hostLabel = hostButton.GetComponentInChildren<Text>();
+            var joinLabel = joinButton.GetComponentInChildren<Text>();
+            if (soloLabel != null) Tilt(soloLabel.gameObject);
+            if (hostLabel != null) Tilt(hostLabel.gameObject);
+            if (joinLabel != null) Tilt(joinLabel.gameObject);
+        }
+
+        static void Park(RectTransform rect, Vector2 size, float y)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = new Vector2(36f, y);
+            rect.localRotation = Quaternion.identity;
+            rect.localScale = Vector3.one;
+        }
+
+        static Font markFont;
+        static Font MarkFont()
+        {
+            if (markFont != null) return markFont;
+            markFont = Resources.Load<Font>("LilitaOne-Regular");
+            if (markFont == null) markFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            return markFont;
+        }
+
+        static void Tilt(GameObject go)
+        {
+            if (go.GetComponent<LobbyTilt>() == null) go.AddComponent<LobbyTilt>();
+        }
+
+        static void Paint(Button button, Color ink)
+        {
+            var image = button.GetComponent<Image>();
+            image.sprite = null;
+            image.color = new Color(1f, 1f, 1f, 0f);
+            var colors = button.colors;
+            colors.normalColor = colors.highlightedColor = colors.pressedColor = colors.selectedColor = Color.white;
+            colors.disabledColor = new Color(1f, 1f, 1f, 0.4f);
+            colors.fadeDuration = 0.08f;
+            button.colors = colors;
+            var label = button.GetComponentInChildren<Text>();
+            if (label == null) return;
+            label.font = MarkFont();
+            label.fontStyle = FontStyle.Normal;
+            label.color = ink;
+            label.fontSize = 62;
+            if (button.GetComponent<LobbyHover>() == null) button.gameObject.AddComponent<LobbyHover>();
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            Edge(label);
+        }
+
+        static void Edge(Text label)
+        {
+            var outline = label.GetComponent<Outline>() ?? label.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.04f, 0.13f, 0.12f, 0.95f);
+            outline.effectDistance = new Vector2(2.4f, -2.4f);
+        }
+
+        static Text NewText(Transform parent, string name, string value, int size, Color color, TextAnchor align)
+        {
+            var text = Element<Text>(parent, name, new Vector2(280f, 22f), Vector2.zero);
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = size;
+            text.fontStyle = FontStyle.Bold;
+            text.alignment = align;
+            text.color = color;
+            text.text = value;
+            text.raycastTarget = false;
+            return text;
         }
 
         void Update()
@@ -100,6 +237,52 @@ namespace KitchenRumble.Pvp
             rect.sizeDelta = size;
             rect.anchoredPosition = position;
             return go.GetComponent<T>();
+        }
+    }
+
+    public sealed class LobbyHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        Text label;
+        float shown = 1f;
+        float goal = 1f;
+
+        void Awake() { label = GetComponentInChildren<Text>(); }
+
+        public void OnPointerEnter(PointerEventData eventData) { goal = 1.18f; }
+
+        public void OnPointerExit(PointerEventData eventData) { goal = 1f; }
+
+        void Update()
+        {
+            if (label == null) return;
+            shown = Mathf.Lerp(shown, goal, 1f - Mathf.Exp(-14f * Time.deltaTime));
+            label.rectTransform.localScale = new Vector3(shown, shown, 1f);
+        }
+    }
+
+    public sealed class LobbyTilt : BaseMeshEffect
+    {
+        const float Angle = 26f * Mathf.Deg2Rad;
+        const float Depth = 2.15f;
+
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            var area = graphic.rectTransform.rect;
+            float width = area.width;
+            if (width < 1f || vh.currentVertCount == 0) return;
+            float sin = Mathf.Sin(Angle);
+            float cos = Mathf.Cos(Angle);
+            float left = area.xMin;
+            var vert = new UIVertex();
+            for (int i = 0; i < vh.currentVertCount; i++)
+            {
+                vh.PopulateUIVertex(ref vert, i);
+                float u = Mathf.Clamp01((vert.position.x - left) / width);
+                float denom = 1f + u * sin / Depth;
+                vert.position.x = left + u * width * cos / denom;
+                vert.position.y /= denom;
+                vh.SetUIVertex(vert, i);
+            }
         }
     }
 }

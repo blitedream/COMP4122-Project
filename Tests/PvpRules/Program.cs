@@ -13,7 +13,7 @@ class Program
   Check(r.Players[0].hits==0 && r.Players[1].hits==1 && r.Players[2].hits==1,"no self hit");
   Check(r.CompleteKnifeTurn(0,0,new[]{1}).Count==0 && r.Players[1].hits==1,"duplicate turn ignored");
   int beef=r.CompleteKnifeTurn(0,1,new[]{1})[0];
-  r.CompleteKnifeTurn(0,2,new[]{1});Check(r.Players[1].hits==0 && r.HasOutstanding(1),"outstanding blocks hits");
+  r.CompleteKnifeTurn(0,2,new[]{1});Check(r.Players[1].hits==1 && r.HasOutstanding(1),"full bar can be cut again");
   Check(r.Pickup(2,beef)&&!r.Pickup(3,beef),"unique pickup");
   Check(!r.CanAttack(2)&&!r.PutOnPlate(2,2),"held raw cannot fight or plate");
   Check(!r.PutOnStation(2,0,10)&&r.PutOnStation(2,1,10),"correct appliance only");
@@ -23,6 +23,10 @@ class Program
   int cheese=r.CompleteKnifeTurn(0,3,new[]{2})[0];r.Pickup(2,cheese);
   Check(r.DashContact(0,2,0)==cheese&&r.Players[0].held<0,"dash drops but does not steal");
   r.Pickup(2,cheese);Check(r.DashContact(0,2,0)==-1,"same dash cannot repeat");
+  Check(r.DashContact(0,1,1,10,90)<0&&r.Players[1].stunUntil==15&&r.IsStunned(1,14.9)&&!r.IsStunned(1,15),"dash stuns for five seconds");
+  Check(r.DashContact(0,1,2,12,0)<0&&r.Players[1].stunUntil==15,"downed player is not launched again");
+  Check(!r.LiftPlayer(0,2,12)&&r.LiftPlayer(0,1,12)&&r.Players[0].carry==1&&!r.CanAttack(0),"lift a stunned player");
+  Check(r.ThrowCarried(0)==1&&r.Players[0].carry<0&&r.Players[1].carriedBy<0&&r.CanAttack(0),"throw the lifted player");
   r.FallOut(2);Check(!r.HasOutstanding(2)&&r.Players[2].held<0,"fall frees held source");
   long turn=10;
   foreach(int source in new[]{0,2,3})

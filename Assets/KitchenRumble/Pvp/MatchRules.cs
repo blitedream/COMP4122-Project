@@ -14,6 +14,9 @@ namespace KitchenRumble.Pvp
         public int id, hits, held = -1;
         public Ingredient ingredient;
         public bool[] plate = new bool[4];
+        public double stunUntil;
+        public float knockYaw;
+        public int carry = -1, carriedBy = -1;
     }
     [Serializable] public sealed class FoodState
     {
@@ -50,7 +53,8 @@ namespace KitchenRumble.Pvp
         }
         bool Active(int player) => Started && Winner < 0 && player >= 0 && player < 4;
         public void Start() { if (Winner < 0) Started = true; }
-        public bool CanAttack(int player) => Active(player) && Players[player].held < 0;
+        public bool CanAttack(int player) => Active(player) && Players[player].held < 0 && Players[player].carry < 0;
+        public bool IsStunned(int player, double now) => player >= 0 && player < 4 && !double.IsNaN(now) && !double.IsInfinity(now) && now < Players[player].stunUntil;
         public bool HasOutstanding(int source)
         { foreach (var food in Foods.Values) if (food.source == source) return true; return false; }
         public void AddStation(int id, Ingredient accepts)
@@ -66,7 +70,7 @@ namespace KitchenRumble.Pvp
             var unique = new HashSet<int>(contacts);
             foreach (int target in unique)
             {
-                if (target < 0 || target >= 4 || target == attacker || HasOutstanding(target)) continue;
+                if (target < 0 || target >= 4 || target == attacker) continue;
                 var p = Players[target]; p.hits++;
                 if (p.hits < config.hitsToDrop) continue;
                 p.hits = 0;
@@ -74,6 +78,22 @@ namespace KitchenRumble.Pvp
                 Foods.Add(food.id, food); spawned.Add(food.id);
             }
             return spawned;
+        }
+        public bool LiftPlayer(int player, int target, double now)
+        {
+            if (!CanAttack(player) || IsStunned(player, now) || target < 0 || target >= 4 || target == player) return false;
+            if (!IsStunned(target, now) || Players[target].carriedBy >= 0) return false;
+            Players[player].carry = target;
+            Players[target].carriedBy = player;
+            return true;
+        }
+        public int ThrowCarried(int player)
+        {
+            if (!Active(player) || Players[player].carry < 0) return -1;
+            int target = Players[player].carry;
+            Players[player].carry = -1;
+            if (target >= 0 && target < 4 && Players[target].carriedBy == player) Players[target].carriedBy = -1;
+            return target;
         }
         public int DropHeld(int player)
         {
@@ -131,11 +151,14 @@ namespace KitchenRumble.Pvp
             if (complete) Winner = player;
             return true;
         }
-        public int DashContact(int attacker, int target, long dash)
+        public int DashContact(int attacker, int target, long dash, double now = double.NaN, float knockYaw = 0f)
         {
             if (!CanAttack(attacker) || target < 0 || target >= 4 || target == attacker || dash < lastDash[attacker]) return -1;
+            bool timed = !double.IsNaN(now) && !double.IsInfinity(now);
+            if (timed && now < Players[target].stunUntil) return -1;
             if (dash > lastDash[attacker]) { lastDash[attacker] = dash; dashVictims[attacker].Clear(); }
             if (!dashVictims[attacker].Add(target)) return -1;
+            if (timed) { Players[target].stunUntil = now + 5; Players[target].knockYaw = knockYaw; }
             int id = Players[target].held;
             if (id < 0) return -1;
             Players[target].held = -1; Foods[id].holder = -1; Foods[id].location = Location.Ground; return id;
@@ -148,6 +171,17 @@ namespace KitchenRumble.Pvp
             return Foods.Remove(foodId);
         }
         public void FallOut(int player)
-        { if (Active(player) && Players[player].held >= 0) LoseFood(Players[player].held); }
+        {
+            if (!Active(player)) return;
+            if (Players[player].held >= 0) LoseFood(Players[player].held);
+            if (Players[player].carry >= 0) ThrowCarried(player);
+            if (Players[player].carriedBy >= 0)
+            {
+                int holder = Players[player].carriedBy;
+                Players[player].carriedBy = -1;
+                if (holder >= 0 && holder < 4 && Players[holder].carry == player) Players[holder].carry = -1;
+            }
+            Players[player].stunUntil = 0;
+        }
     }
 }

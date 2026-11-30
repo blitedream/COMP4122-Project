@@ -101,6 +101,8 @@ namespace KitchenRumble
         public bool IsDashing => dashRemaining > 0f;
         public bool IsCharging => charging;
         public float DashChargeProgress => ChargeAmount();
+        public bool ShowStun { get; set; }
+        public bool Locked { get; set; }
         public bool NetworkDriven, LocalView = true;
         public Vector2 NetworkMove;
         public bool OverrideFacing;
@@ -112,7 +114,7 @@ namespace KitchenRumble
         public long DashSerial { get; private set; }
         public bool DashedThisFrame { get; private set; }
         bool previousShift;
-        public void Respawn(Vector3 position) { transform.position=position; planar=Vector3.zero; hoverVelocity=0; airborne=true; dashRemaining=0; charging=false;dropToDash=false; }
+        public void Respawn(Vector3 position) { transform.position=position; planar=Vector3.zero; hoverVelocity=0; airborne=true; dashRemaining=0; charging=false;dropToDash=false; launched=false; }
         BoxCollider body;
         Vector3 planar;
         float hoverVelocity;
@@ -122,6 +124,7 @@ namespace KitchenRumble
         float chargeTime;
         bool charging;
         bool dropToDash;
+        bool launched;
         Vector3 dashDirection;
         Vector3 baseScale = Vector3.one;
         float bodyBottomLocal = -0.35f;
@@ -137,10 +140,30 @@ namespace KitchenRumble
         float noiseSeed;
         readonly Collider[] overlapBuffer = new Collider[32];
 
+        public void Knock(Vector3 away)
+        {
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.0001f)
+                away = Vector3.forward;
+            away.Normalize();
+            charging = false;
+            dashRemaining = 0f;
+            dropToDash = false;
+            airborne = true;
+            launched = true;
+            planar = away * 3.2f;
+            hoverVelocity = 5.5f;
+            float face = Mathf.Atan2(-away.x, -away.z) * Mathf.Rad2Deg;
+            yaw = face;
+            transform.rotation = Quaternion.Euler(0f, face, 0f);
+        }
+
         public FoodFacePose CurrentPose
         {
             get
             {
+                if (ShowStun)
+                    return FoodFacePose.Stun;
                 if (dashRemaining > 0f)
                     return FoodFacePose.Dash;
                 if (airborne)
@@ -268,6 +291,15 @@ namespace KitchenRumble
             }
 
             if(NetworkDriven) input=NetworkMove;
+            if (Locked && !launched)
+            {
+                charging = false;
+                dropToDash = false;
+                dashRemaining = 0f;
+                planar = Vector3.zero;
+                return;
+            }
+
             Quaternion facing = Quaternion.Euler(0f, yaw, 0f);
             Vector3 wish = facing * new Vector3(input.x, 0f, input.y);
             if (wish.sqrMagnitude > 1f)
@@ -280,7 +312,10 @@ namespace KitchenRumble
             UpdateCharge(keyboard, dt);
             UpdateSquash(dt);
 
-            if (dashRemaining <= 0f && (wish.sqrMagnitude > 0.001f || OverrideFacing))
+            if (Locked)
+                wish = Vector3.zero;
+
+            if (!Locked && dashRemaining <= 0f && (wish.sqrMagnitude > 0.001f || OverrideFacing))
             {
                 Quaternion face = OverrideFacing ? Quaternion.Euler(0,FacingYaw,0) : Quaternion.LookRotation(wish, Vector3.up);
                 float turn = 1f - Mathf.Exp(-turnSpeed * Time.deltaTime);
@@ -290,10 +325,11 @@ namespace KitchenRumble
             if (charging && !airborne)
                 wish = Vector3.zero;
 
-            planar = Vector3.MoveTowards(planar, wish * moveSpeed, 24f * dt);
+            if (!(Locked && launched))
+                planar = Vector3.MoveTowards(planar, wish * moveSpeed, 24f * dt);
 
             bool grounded = TryGetGround(out float groundY);
-            if (!airborne && grounded && (NetworkDriven ? NetworkJump : keyboard != null && keyboard.spaceKey.wasPressedThisFrame))
+            if (!Locked && !airborne && grounded && (NetworkDriven ? NetworkJump : keyboard != null && keyboard.spaceKey.wasPressedThisFrame))
             {
                 airborne = true;
                 hoverVelocity = Mathf.Sqrt(2f * gravity * Mathf.Max(0f, jumpHeight));
@@ -318,7 +354,8 @@ namespace KitchenRumble
                 {
                     airborne = false;
                     hoverVelocity = 0f;
-                    if (dropToDash)
+                    launched = false;
+                    if (!Locked && dropToDash)
                         BeginDash();
                 }
             }
@@ -561,7 +598,7 @@ namespace KitchenRumble
 
         void UpdateCharge(Keyboard keyboard, float dt)
         {
-            if ((!NetworkDriven && keyboard == null) || !CanUseDash)
+            if (Locked || (!NetworkDriven && keyboard == null) || !CanUseDash)
             {
                 charging = false; dropToDash=false; dashRemaining=0;
                 return;

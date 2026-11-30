@@ -38,7 +38,7 @@ public sealed partial class PvpGame {
      else if(f.station>=0&&Time.timeAsDouble>=f.readyAt)point=stations[f.station];else continue;
      float distance=Vector3.Distance(position,point);if(distance<best){best=distance;goal=point;use=true;actionKind=f.location==Location.Ground?0:1;actionId=f.location==Location.Ground?f.id:f.station;}
     }
-    if(!use){for(int j=0;j<4;j++)if(j!=slot&&!rules.HasOutstanding(j)&&!player.plate[j]){float d=Vector3.Distance(position,motors[j].transform.position);if(d<best){best=d;opponent=j;}}
+    if(!use){for(int j=0;j<4;j++)if(j!=slot&&!player.plate[j]){float d=Vector3.Distance(position,motors[j].transform.position);if(d<best){best=d;opponent=j;}}
      // If only our own ingredient is missing, join a fight so opponents can cut it off us.
      if(opponent<0)opponent=Enumerable.Range(0,4).Where(j=>j!=slot).OrderBy(j=>(session.State.bots[j]?0:100)+Vector3.Distance(position,motors[j].transform.position)).First();
      goal=motors[opponent].transform.position;
@@ -48,7 +48,7 @@ public sealed partial class PvpGame {
    var path=botPaths[slot];while(path.Count>0&&FlatDistance(position,path[0])<.3f)path.RemoveAt(0);
    Vector3 waypoint=path.Count>0?path[0]:goal;Vector3 direction=waypoint-position;direction.y=0;
    var frame=new InputFrame{sequence=inputs[slot].sequence+1,yaw=0};
-   bool close=use?Reach(slot,goal)<1f:FlatDistance(position,goal)<.72f&&Mathf.Abs(position.y-goal.y)<1;
+   bool close=use?(actionKind==1?StationDistance(slot,actionId)<StationLimit(actionId):Reach(slot,goal)<1f):FlatDistance(position,goal)<.72f&&Mathf.Abs(position.y-goal.y)<1;
    if(!close&&direction.sqrMagnitude>.01f)frame.move=new Vector2(direction.normalized.x,direction.normalized.z);
    motors[slot].OverrideFacing=opponent>=0&&FlatDistance(position,goal)<1.5f;
    if(opponent>=0&&FlatDistance(position,goal)<1.3f&&Mathf.Abs(position.y-goal.y)<1){frame.attack=true;
