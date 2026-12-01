@@ -18,6 +18,8 @@ namespace KitchenRumble.Pvp
         RawImage dashFill;
         Text hudMessage;
         string shownMessage = "";
+        Text[] scoreCounts;
+        Text scoreClock;
         static Texture2D whitePixel;
 
         void UpdateHud()
@@ -30,6 +32,7 @@ namespace KitchenRumble.Pvp
             }
             if (hudRoot == null) BuildHud();
             hudRoot.gameObject.SetActive(true);
+            UpdateScores();
             for (int layer = 0; layer < 4; layer++)
             {
                 bool lit = world.players[local].plate[layer];
@@ -48,8 +51,10 @@ namespace KitchenRumble.Pvp
                 hitFills[slot].localScale = new Vector3(Mathf.Max(0.001f, amount), 0.7f, 1.4f);
                 hitFills[slot].localPosition = new Vector3((amount - 1f) * 0.5f, 0f, -0.2f);
             }
-            string message = world.winner >= 0
-                ? "PLAYER " + (world.winner + 1) + " WINS!\nComplete burger served.\nRestart to play another round."
+            string message = world.over
+                ? world.winner >= 0
+                    ? "PLAYER " + (world.winner + 1) + " WINS!\nMost burgers in 5:00.\nRestart to play another round."
+                    : "DRAW!\nSame number of burgers.\nRestart to play another round."
                 : world.feedback != null ? world.feedback[local] : "";
             if (message == null) message = "";
             if (shownMessage != message)
@@ -58,7 +63,7 @@ namespace KitchenRumble.Pvp
                 hudMessage.text = message;
             }
             var motor = motors[local];
-            bool charging = world.winner < 0 && world.players[local].held < 0 && motor != null && motor.IsCharging;
+            bool charging = !world.over && world.winner < 0 && world.players[local].held < 0 && motor != null && motor.IsCharging;
             if (dashRoot.gameObject.activeSelf != charging) dashRoot.gameObject.SetActive(charging);
             if (charging)
             {
@@ -92,9 +97,9 @@ namespace KitchenRumble.Pvp
             {
                 int height = layer == 0 ? 25 : 18;
                 var image = Image(hudRoot, "Burger " + layer, burgerWidth, height, Color.white);
-                image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0f, 1f);
-                image.rectTransform.pivot = new Vector2(0f, 1f);
-                image.rectTransform.anchoredPosition = new Vector2(burgerPosition.x, -burgerPosition.y - (3 - layer) * 20f);
+                image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0f, 0f);
+                image.rectTransform.pivot = new Vector2(0f, 0f);
+                image.rectTransform.anchoredPosition = new Vector2(burgerPosition.x, burgerPosition.y + layer * 20f);
                 burgerLayers[layer] = image;
             }
             hitFills = new Transform[4];
@@ -165,6 +170,91 @@ namespace KitchenRumble.Pvp
             credit.raycastTarget = false;
             credit.horizontalOverflow = HorizontalWrapMode.Overflow;
             credit.text = PvpCredits.ShortLine;
+            BuildScores();
+        }
+
+        void BuildScores()
+        {
+            var font = Resources.Load<Font>("LilitaOne-Regular");
+            if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var root = new GameObject("Scores", typeof(RectTransform));
+            root.transform.SetParent(hudRoot, false);
+            var panel = root.GetComponent<RectTransform>();
+            float iconH = 86f;
+            float iconW = iconH * Mathf.Max(.85f, scoreCellAspect);
+            float gap = 16f;
+            float row = iconW * 4f + gap * 3f;
+            panel.anchorMin = panel.anchorMax = new Vector2(.5f, 1f);
+            panel.pivot = new Vector2(.5f, 1f);
+            panel.anchoredPosition = new Vector2(0f, -8f);
+            panel.sizeDelta = new Vector2(row, 40f + iconH + 40f);
+            scoreClock = ScoreText(panel, "Clock", "5:00", font, 32);
+            var clockRect = scoreClock.rectTransform;
+            clockRect.anchorMin = clockRect.anchorMax = new Vector2(.5f, 1f);
+            clockRect.pivot = new Vector2(.5f, 1f);
+            clockRect.sizeDelta = new Vector2(160f, 32f);
+            clockRect.anchoredPosition = Vector2.zero;
+            scoreClock.alignment = TextAnchor.MiddleCenter;
+            scoreCounts = new Text[4];
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -row * .5f + iconW * .5f + i * (iconW + gap);
+                float fit = i >= 2 ? .9f : 1f;
+                float w = iconW * fit;
+                float h = iconH * fit;
+                var card = Image(panel, "Portrait " + i, w, h, Color.white);
+                card.rectTransform.anchorMin = card.rectTransform.anchorMax = new Vector2(.5f, 1f);
+                card.rectTransform.pivot = new Vector2(.5f, 1f);
+                card.rectTransform.anchoredPosition = new Vector2(x, -34f - iconH + h);
+                if (scoreSheet != null)
+                {
+                    card.texture = scoreSheet;
+                    card.uvRect = new Rect(0f, .75f - i * .25f, 1f, .25f);
+                }
+                scoreCounts[i] = ScoreText(panel, "Count " + i, "0", font, 30);
+                var countRect = scoreCounts[i].rectTransform;
+                countRect.anchorMin = countRect.anchorMax = new Vector2(.5f, 1f);
+                countRect.pivot = new Vector2(.5f, 1f);
+                countRect.sizeDelta = new Vector2(iconW, 36f);
+                countRect.anchoredPosition = new Vector2(x, -34f - iconH);
+                scoreCounts[i].alignment = TextAnchor.MiddleCenter;
+            }
+        }
+
+        void UpdateScores()
+        {
+            if (scoreCounts == null || world.players == null) return;
+            for (int i = 0; i < 4 && i < world.players.Length; i++)
+            {
+                if (scoreCounts[i] == null || world.players[i] == null) continue;
+                string count = world.players[i].burgers.ToString();
+                if (scoreCounts[i].text != count) scoreCounts[i].text = count;
+            }
+            if (scoreClock == null) return;
+            double left = world.roundEnds > 0 ? System.Math.Max(0, world.roundEnds - world.time) : MatchRules.RoundSeconds;
+            int sec = (int)System.Math.Ceiling(left);
+            string clock = (sec / 60) + ":" + (sec % 60).ToString("00");
+            if (scoreClock.text != clock) scoreClock.text = clock;
+        }
+
+        static Text ScoreText(Transform parent, string name, string value, Font font, int size)
+        {
+            var textObject = new GameObject(name, typeof(RectTransform), typeof(Text), typeof(Outline));
+            textObject.transform.SetParent(parent, false);
+            var text = textObject.GetComponent<Text>();
+            text.font = font;
+            text.fontStyle = FontStyle.Normal;
+            text.fontSize = size;
+            text.alignment = TextAnchor.MiddleRight;
+            text.color = new Color(.98f, .95f, .88f);
+            text.raycastTarget = false;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.text = value;
+            var outline = textObject.GetComponent<Outline>();
+            outline.effectColor = new Color(.12f, .08f, .06f, .9f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            return text;
         }
 
         static Material BarMaterial(Color color)

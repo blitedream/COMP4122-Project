@@ -27,7 +27,8 @@ public sealed partial class PvpGame {
  else if(testStage==3&&session.Rules.Players[1].held>=0){var f=session.Rules.Foods[session.Rules.Players[1].held];if((int)f.ingredient!=smokeKind){Debug.LogError("Wrong smoke pickup");Application.Quit(5);return;}if(smokeKind<2){Teleport(1,stations[smokeKind]+new Vector3(0,.5f,1.2f));Stage(4);}else{Teleport(1,plates[1]+new Vector3(.4f,.5f,0));Stage(6);}}
  else if(testStage==4&&session.Rules.Players[1].held<0){Debug.Log("[PVP] COOKING started kind="+smokeKind);Stage(5);}
  else if(testStage==5&&session.Rules.Players[1].held>=0){Debug.Log("[PVP] COOKING retrieved kind="+smokeKind);Teleport(1,plates[1]+new Vector3(.4f,.5f,0));Stage(6);}
- else if(testStage==6&&session.Rules.Players[1].plate[smokeKind]){Debug.Log("[PVP] PLATE verified kind="+smokeKind);smokeKind++;if(smokeKind<4)PreparePickup();else Stage(7);}
+ else if(testStage==6&&(session.Rules.Players[1].plate[smokeKind]||smokeKind==3&&session.Rules.Players[1].burgers>=1)){Debug.Log("[PVP] PLATE verified kind="+smokeKind);smokeKind++;if(smokeKind<4)PreparePickup();else Stage(7);}
+ else if(testStage==7&&session.Rules.Players[1].burgers>=1)session.Rules.Tick(Time.timeAsDouble+MatchRules.RoundSeconds);
  }
  void Teleport(int slot,Vector3 p){motors[slot].Respawn(p);respawns[slot]++;}
  void Stage(int stage){testStage=stage;stageAt=Time.unscaledTime;Debug.Log("[PVP] TEST STAGE "+stage);}

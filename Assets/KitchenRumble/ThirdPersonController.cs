@@ -80,7 +80,7 @@ namespace KitchenRumble
         public Vector3 aimOffset = new Vector3(0f, 0.45f, 0f);
 
         [Tooltip("相机距离")]
-        public float cameraDistance = 2.4f;
+        public float cameraDistance = 1.8f;
 
         public float minDistance = 1.15f;
         public float maxDistance = 8f;
@@ -103,6 +103,7 @@ namespace KitchenRumble
         public float DashChargeProgress => ChargeAmount();
         public bool ShowStun { get; set; }
         public bool Locked { get; set; }
+        public bool HoldCamera { get; set; }
         public bool NetworkDriven, LocalView = true;
         public Vector2 NetworkMove;
         public bool OverrideFacing;
@@ -111,6 +112,14 @@ namespace KitchenRumble
         public float NetworkYaw;
         public float ViewYaw => yaw;
         public void SetYaw(float degrees) { yaw = degrees; }
+        public void GameplayCameraPose(out Vector3 position, out Quaternion rotation)
+        {
+            Quaternion orbit = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 focus = transform.position + aimOffset;
+            position = PullOutOfWalls(focus, focus + orbit * new Vector3(0f, 0f, -cameraDistance));
+            Vector3 toFocus = focus - position;
+            rotation = toFocus.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(toFocus, Vector3.up) : orbit;
+        }
         public long DashSerial { get; private set; }
         public long JumpSerial { get; private set; }
         public long LandSerial { get; private set; }
@@ -256,7 +265,7 @@ namespace KitchenRumble
         {
             ApplyBodyPress();
 
-            if (!LocalView || cameraTransform == null)
+            if (HoldCamera || !LocalView || cameraTransform == null)
                 return;
 
             Quaternion orbit = Quaternion.Euler(pitch, yaw, 0f);
@@ -275,7 +284,7 @@ namespace KitchenRumble
 
         void Look(Mouse mouse)
         {
-            if (mouse == null || Cursor.lockState != CursorLockMode.Locked)
+            if (HoldCamera || mouse == null || Cursor.lockState != CursorLockMode.Locked)
                 return;
 
             Vector2 delta = mouse.delta.ReadValue() * lookSensitivity;

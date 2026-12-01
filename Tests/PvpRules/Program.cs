@@ -38,8 +38,13 @@ class Program
    if(source==0){Check(r.PutOnStation(3,0,20),"bake");Check(r.TakeFromStation(3,0,25),"baked ready");}
    Check(r.PutOnPlate(3,3),"plate correct ingredient");
   }
-  Check(r.Winner==3&&!r.CanAttack(0)&&!r.Pickup(0,999),"immediate match end");
-  r.FallOut(3);Check(r.Players[3].plate[1],"plated ingredients permanent");
+  Check(r.Winner<0&&r.Players[3].burgers==1&&r.CanAttack(0),"one burger scores and the round continues");
+  foreach(bool layer in r.Players[3].plate)Check(!layer,"finished burger clears the plate");
+  r.FallOut(3);Check(r.Players[3].burgers==1,"fall keeps the burger count");
+  r.Tick(10);r.Tick(309.9);Check(!r.MatchOver&&r.Winner<0,"still inside five minutes");
+  r.Tick(310);Check(r.MatchOver&&r.Winner==3&&!r.CanAttack(0)&&!r.Pickup(0,999),"most burgers after five minutes");
+  var tie=new MatchRules(new RulesConfig{hitsToDrop=2,ovenSeconds=5,panSeconds=3});
+  tie.Start();tie.Tick(0);tie.Tick(300);Check(tie.MatchOver&&tie.Winner<0,"equal burgers is a draw");
   Console.WriteLine("PASS: "+checks+" authoritative PVP rule checks");
  }
 }

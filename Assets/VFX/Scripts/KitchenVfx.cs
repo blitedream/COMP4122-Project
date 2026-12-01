@@ -163,7 +163,7 @@ namespace KitchenRumble.Vfx
         }
 
         /// <summary>Play one pooled burst. intensity &gt; 1.15 is a finisher/priority effect.</summary>
-        public bool Play(string key, Vector3 position, Quaternion rotation, float intensity = 1f, Color? tint = null)
+        public bool Play(string key, Vector3 position, Quaternion rotation, float intensity = 1f, Color? tint = null, float speedScale = 1f, float gravityScale = 1f)
         {
             if (catalog == null || string.IsNullOrEmpty(key) || !prefabs.ContainsKey(key)) return false;
             bool important = intensity > 1.15f;
@@ -184,7 +184,7 @@ namespace KitchenRumble.Vfx
             obj.SetActive(true);
             var burst = obj.GetComponent<VfxBurst>();
             if (burst == null) { obj.SetActive(false); return false; }
-            burst.Play(intensity, tint);
+            burst.Play(intensity, tint, speedScale, gravityScale);
             float life = Mathf.Max(.45f, burst.Life);
             active.Add(new ActiveBurst { obj = obj, burst = burst, key = key, releaseAt = Time.unscaledTime + life + .35f });
             Played?.Invoke(key, intensity);
@@ -299,14 +299,11 @@ namespace KitchenRumble.Vfx
         public static void Hit(string ingredient, Vector3 position, Vector3 direction, bool finisher)
         {
             if (Instance == null) return;
-            var dir = direction.sqrMagnitude > .0001f ? direction.normalized : Vector3.up;
-            dir.y = Mathf.Max(.18f, dir.y);
-            dir.Normalize();
-            // Start just outside the body so droplets/crumbs are not buried in the character.
-            var origin = position + dir * .16f;
-            // Tomato/meat drops stay read as single droplets even on the finisher.
+            var flat = new Vector3(direction.x, 0f, direction.z);
+            if (flat.sqrMagnitude < .0001f) flat = Vector3.forward;
+            var dir = (flat.normalized + Vector3.up * .2f).normalized;
             float intensity = finisher ? (ingredient == "tomato" || ingredient == "patty" ? 1.15f : 1.35f) : 1f;
-            Instance.Play("hit_" + ingredient, origin, Quaternion.LookRotation(dir, Vector3.up), intensity);
+            Instance.Play("hit_" + ingredient, position, Quaternion.LookRotation(dir, Vector3.up), intensity, null, .55f, 1.45f);
         }
 
         public static void Pickup(string ingredient, Vector3 position)

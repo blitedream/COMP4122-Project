@@ -44,17 +44,19 @@ namespace KitchenRumble.Vfx
         }
 
         /// <summary>intensity 0.6-1.6; a finisher uses about 1.35. Tint is optional.</summary>
-        public void Play(float intensity = 1f, Color? tint = null)
+        public void Play(float intensity = 1f, Color? tint = null, float speedScale = 1f, float gravityScale = 1f)
         {
             Cache();
             float scale = Mathf.Clamp(intensity, .6f, 1.6f);
+            const float sizeScale = .5f;
             for (int i = 0; i < systems.Length; i++)
             {
                 var ps = systems[i];
                 if (ps == null) continue;
                 var main = ps.main;
-                main.startSizeMultiplier = scale;
-                main.startSpeedMultiplier = scale;
+                main.startSizeMultiplier = scale * sizeScale;
+                main.startSpeedMultiplier = scale * speedScale;
+                main.gravityModifierMultiplier = gravityScale;
                 if (tint.HasValue) main.startColor = new ParticleSystem.MinMaxGradient(tint.Value);
                 else main.startColor = baseColors[i];
 

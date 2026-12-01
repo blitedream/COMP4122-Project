@@ -29,6 +29,7 @@ namespace KitchenRumble.Pvp
         readonly int[] audioHits = { 0, 0, 0, 0 };
         readonly int[] audioHeld = { -1, -1, -1, -1 };
         readonly bool[,] audioPlate = new bool[4, 4];
+        readonly int[] audioBurgers = new int[4];
         readonly bool[] audioStunned = new bool[4];
         readonly bool[] audioJustStunned = new bool[4];
         readonly long[] audioDash = new long[4];
@@ -155,6 +156,24 @@ namespace KitchenRumble.Pvp
             return motors[slot] != null ? motors[slot].transform.position + Vector3.up * .45f : transform.position;
         }
 
+        Vector3 AudioHitOrigin(int slot, Vector3 outward)
+        {
+            if (motors[slot] == null) return transform.position;
+            var body = motors[slot].transform;
+            var box = motors[slot].GetComponent<BoxCollider>();
+            Vector3 center = body.position + Vector3.up * .3f;
+            float radius = .3f;
+            if (box != null)
+            {
+                center = body.TransformPoint(box.center);
+                var scale = body.lossyScale;
+                radius = Mathf.Max(box.size.x * Mathf.Abs(scale.x), box.size.z * Mathf.Abs(scale.z)) * .5f;
+            }
+            var flat = new Vector3(outward.x, 0f, outward.z);
+            if (flat.sqrMagnitude < .0001f) flat = body.forward;
+            return center + flat.normalized * Mathf.Min(.08f, radius * .25f);
+        }
+
         Vector3 AudioFeetPosition(int slot)
         {
             return motors[slot] != null ? motors[slot].transform.position + Vector3.up * .08f : transform.position;
@@ -196,13 +215,13 @@ namespace KitchenRumble.Pvp
                 if (hits > audioHits[i])
                 {
                     KitchenAudio.PlayGroup(KnifeHitGroup(players[i].ingredient), AudioMotorPosition(i), .9f, .035f);
-                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioMotorPosition(i), AudioHitDirection(i, attacker), false);
+                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioHitOrigin(i, AudioHitDirection(i, attacker)), AudioHitDirection(i, attacker), false);
                 }
                 else if (hits < audioHits[i] && audioHits[i] > 0)
                 {
                     // One finisher burst: same material, slightly larger, synced with the detached food pop.
                     KitchenAudio.PlayGroup(KnifeHitGroup(players[i].ingredient), AudioMotorPosition(i), .9f, .03f);
-                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioMotorPosition(i), AudioHitDirection(i, attacker), true);
+                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioHitOrigin(i, AudioHitDirection(i, attacker)), AudioHitDirection(i, attacker), true);
                 }
                 audioHits[i] = hits;
             }
@@ -230,12 +249,12 @@ namespace KitchenRumble.Pvp
                 if (hits > audioHits[i])
                 {
                     KitchenAudio.PlayGroup(KnifeHitGroup(players[i].ingredient), AudioMotorPosition(i), .9f, .035f);
-                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioMotorPosition(i), AudioHitDirection(i, -1), false);
+                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioHitOrigin(i, AudioHitDirection(i, -1)), AudioHitDirection(i, -1), false);
                 }
                 else if (hits < audioHits[i] && audioHits[i] > 0)
                 {
                     KitchenAudio.PlayGroup(KnifeHitGroup(players[i].ingredient), AudioMotorPosition(i), .9f, .03f);
-                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioMotorPosition(i), AudioHitDirection(i, -1), true);
+                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioHitOrigin(i, AudioHitDirection(i, -1)), AudioHitDirection(i, -1), true);
                 }
                 audioHits[i] = hits;
 
@@ -265,6 +284,12 @@ namespace KitchenRumble.Pvp
                         }
                     }
                     audioPlate[i, layer] = lit;
+                }
+                if (players[i].burgers > audioBurgers[i])
+                {
+                    audioBurgers[i] = players[i].burgers;
+                    KitchenAudio.Play("plate_place", plates[i], i == local ? .9f : .3f);
+                    KitchenAudio.Play("layer_lit", plates[i], i == local ? .82f : .3f);
                 }
             }
 
@@ -336,7 +361,7 @@ namespace KitchenRumble.Pvp
 
             if (local >= 0 && local < 4 && motors[local] != null && KitchenAudio.Instance != null)
             {
-                bool charging = world != null && world.winner < 0 && motors[local].IsCharging && !motors[local].IsDashing;
+                bool charging = world != null && !world.over && world.winner < 0 && motors[local].IsCharging && !motors[local].IsDashing;
                 if (charging) KitchenAudio.Instance.ChargeUpdate(motors[local].DashChargeProgress);
                 else KitchenAudio.Instance.ChargeStop();
             }
@@ -347,7 +372,7 @@ namespace KitchenRumble.Pvp
             bool pan = false, oven = false;
             Vector3 panPosition = stationSpots[1] + Vector3.up * .12f;
             Vector3 ovenPosition = stations[0] + Vector3.up * .28f;
-            if (winner < 0)
+            if (winner < 0 && (world == null || !world.over))
             {
                 if (net.IsServer)
                 {

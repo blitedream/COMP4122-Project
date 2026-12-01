@@ -146,10 +146,10 @@ namespace KitchenRumble.Pvp
                 if (!audioSmokeMusicChecked && now > audioSmokeMatchAt + 1.7f && !session.State.aborted)
                 {
                     audioSmokeMusicChecked = true;
-                    bool stopped = !KitchenAudio.Instance.MusicPlaying && KitchenAudio.Instance.MusicLevel < .01f;
-                    audioMusicStopped = stopped;
-                    Debug.Log("[AUDIO] SMOKE match music stopped=" + stopped + " level=" + KitchenAudio.Instance.MusicLevel.ToString("F4") + " startCue=" + AudioCount("ui_start"));
-                    if (!stopped) Debug.LogError("[AUDIO] SMOKE FAIL lobby music still playing in match");
+                    bool playing = KitchenAudio.Instance.MusicPlaying && KitchenAudio.Instance.MusicLevel > .02f;
+                    audioMusicStopped = playing;
+                    Debug.Log("[AUDIO] SMOKE match music playing=" + playing + " level=" + KitchenAudio.Instance.MusicLevel.ToString("F4") + " startCue=" + AudioCount("ui_start"));
+                    if (!playing) Debug.LogError("[AUDIO] SMOKE FAIL lobby music stopped at match start");
                 }
 
                 if (audioMatchSmoke && world != null && world.winner >= 0)

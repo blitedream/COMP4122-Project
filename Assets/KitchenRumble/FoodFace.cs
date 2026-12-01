@@ -116,6 +116,39 @@ namespace KitchenRumble
             cycleUntil = Time.time + 0.8f + slot * 0.45f;
         }
 
+        public void Follow(ThirdPersonController source)
+        {
+            motor = source;
+            if (source != null) knives = source.GetComponentsInChildren<SideKnife>(true);
+        }
+
+        public Vector3 ExpressionPosition => card != null ? card.position : transform.position;
+        public Vector3 ExpressionForward => card != null ? card.forward : transform.forward;
+        public Vector2 ExpressionSize
+        {
+            get
+            {
+                if (card == null) return Vector2.one * 0.2f;
+                Vector3 lossy = card.lossyScale;
+                return new Vector2(Mathf.Abs(lossy.x) * card.sizeDelta.x, Mathf.Abs(lossy.y) * card.sizeDelta.y);
+            }
+        }
+
+        public void SnapTo(Transform space, Vector3 localPosition, Quaternion localRotation, Vector3 localScale)
+        {
+            if (card == null || space == null) return;
+            card.SetParent(space, false);
+            card.localPosition = localPosition;
+            card.localRotation = localRotation;
+            card.localScale = localScale;
+            cardScale = Mathf.Max(Mathf.Abs(localScale.x), Mathf.Abs(localScale.y), 0.0001f);
+        }
+
+        public void Nudge(Vector3 world)
+        {
+            if (card != null) card.position += world;
+        }
+
         public void Refresh()
         {
             if (card == null)
@@ -130,13 +163,18 @@ namespace KitchenRumble
                 PlaceOnBoard();
                 return;
             }
-            BoxCollider box = GetComponent<BoxCollider>();
             float bodyWidth = 0.36f;
-            if (box != null)
+            if (BodyBounds(out Vector3 center, out Vector3 size))
             {
-                Vector3 half = box.size * 0.5f;
-                bodyWidth = Mathf.Max(box.size.x, box.size.z);
-                card.localPosition = box.center + new Vector3(0f, half.y * 0.08f, half.z + 0.012f);
+                Vector3 half = size * 0.5f;
+                bodyWidth = Mathf.Max(size.x, size.z);
+                float lift = name.IndexOf("Patty", System.StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Steak", System.StringComparison.OrdinalIgnoreCase) >= 0 ? size.y * 0.5f : 0f;
+                bool tomato = name.IndexOf("Tomato", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                bool cheese = name.IndexOf("Cheese", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                Vector3 nudge = tomato ? new Vector3(-size.x * 0.055f, -size.y * 0.07f, 0f) : Vector3.zero;
+                if (cheese) nudge.z -= size.z * 0.2f;
+                card.localPosition = center + new Vector3(0f, half.y * 0.08f + lift, half.z + 0.012f) + nudge;
+                if (tomato) bodyWidth *= 1.08f;
             }
             else
             {
@@ -145,6 +183,31 @@ namespace KitchenRumble
 
             cardScale = bodyWidth * 0.92f / Mathf.Max(1f, card.sizeDelta.x);
             card.localScale = new Vector3(cardScale, cardScale, cardScale);
+        }
+
+        bool BodyBounds(out Vector3 center, out Vector3 size)
+        {
+            center = Vector3.zero;
+            size = Vector3.zero;
+            Transform body = null;
+            Transform[] children = GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < children.Length; i++)
+                if (children[i].name == "Ingredient body") { body = children[i]; break; }
+            Renderer[] renderers = body != null ? body.GetComponentsInChildren<Renderer>(true) : null;
+            if (renderers == null || renderers.Length == 0)
+            {
+                BoxCollider box = GetComponent<BoxCollider>();
+                if (box == null) return false;
+                center = box.center;
+                size = box.size;
+                return true;
+            }
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) if (renderers[i] != null) bounds.Encapsulate(renderers[i].bounds);
+            center = transform.InverseTransformPoint(bounds.center);
+            Vector3 scaled = transform.InverseTransformVector(bounds.size);
+            size = new Vector3(Mathf.Abs(scaled.x), Mathf.Abs(scaled.y), Mathf.Abs(scaled.z));
+            return true;
         }
 
         void PlaceOnBoard()

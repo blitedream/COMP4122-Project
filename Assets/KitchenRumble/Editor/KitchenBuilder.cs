@@ -31,6 +31,8 @@ namespace KitchenRumble.Editor
             string[] characterNames={"food_ingredient_bun","food_ingredient_burger_cooked","food_ingredient_cheese","food_ingredient_tomato"};
             a.characters=new GameObject[4];for(int i=0;i<4;i++)a.characters[i]=AssetDatabase.LoadAssetAtPath<GameObject>(root+characterNames[i]+".fbx");
             a.cookedPatty=AssetDatabase.LoadAssetAtPath<GameObject>(root+"food_ingredient_burger_cooked.fbx");
+            a.bunBottom=AssetDatabase.LoadAssetAtPath<GameObject>(root+"food_ingredient_bun_bottom.fbx");
+            a.bunTop=AssetDatabase.LoadAssetAtPath<GameObject>(root+"food_ingredient_bun_top.fbx");
             a.oven=AssetDatabase.LoadAssetAtPath<GameObject>(root+"oven.fbx");a.pan=AssetDatabase.LoadAssetAtPath<GameObject>(root+"pan_B.fbx");
             EditorUtility.SetDirty(a);AssetDatabase.SaveAssets();
         }

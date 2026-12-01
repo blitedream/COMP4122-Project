@@ -28,7 +28,7 @@ public sealed partial class PvpGame {
   }return result;
  }
  void TickBots(){
-  if(session.Rules.Winner>=0)return;if(!session.State.bots.Any(x=>x))return;if(botWalkable==null)BuildBotGrid();
+  if(session.Rules.MatchOver)return;if(!session.State.bots.Any(x=>x))return;if(botWalkable==null)BuildBotGrid();
   for(int slot=0;slot<4;slot++)if(session.State.bots[slot]){
    var rules=session.Rules;var player=rules.Players[slot];var position=motors[slot].transform.position;Vector3 goal=position;bool use=false;int opponent=-1,actionKind=-1,actionId=-1;
    if(player.held>=0){var held=rules.Foods[player.held];bool raw=(int)held.ingredient<2&&!held.cooked;goal=raw?stations[(int)held.ingredient]:plates[slot];actionKind=raw?1:2;actionId=raw?(int)held.ingredient:slot;use=true;}

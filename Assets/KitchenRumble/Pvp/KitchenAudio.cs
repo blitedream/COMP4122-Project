@@ -207,8 +207,8 @@ namespace KitchenRumble.Pvp
             {
                 sawMatch = true;
                 Play("ui_start", null, .8f);
-                FadeMusicOut();
-                if (Verbose) Debug.Log("[AUDIO] MATCH START fade music and ui_start");
+                FadeMusicIn();
+                if (Verbose) Debug.Log("[AUDIO] MATCH START keep music and ui_start");
             }
         }
 

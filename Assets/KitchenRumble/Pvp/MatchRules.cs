@@ -11,7 +11,7 @@ namespace KitchenRumble.Pvp
     }
     [Serializable] public sealed class PlayerState
     {
-        public int id, hits, held = -1;
+        public int id, hits, held = -1, burgers;
         public Ingredient ingredient;
         public bool[] plate = new bool[4];
         public double stunUntil;
@@ -44,16 +44,39 @@ namespace KitchenRumble.Pvp
         readonly long[] lastDash = { -1, -1, -1, -1 };
         readonly HashSet<int>[] dashVictims = { new HashSet<int>(), new HashSet<int>(), new HashSet<int>(), new HashSet<int>() };
         int nextFood;
+        public const double RoundSeconds = 300;
         public int Winner { get; private set; } = -1;
+        public bool MatchOver { get; private set; }
         public bool Started { get; private set; }
+        public double RoundEnds => double.IsNaN(clockStart) ? 0 : clockStart + RoundSeconds;
+        double clockStart = double.NaN;
         public MatchRules(RulesConfig settings)
         {
             if (settings == null || settings.hitsToDrop < 1 || settings.ovenSeconds < 0 || settings.panSeconds < 0 || float.IsNaN(settings.ovenSeconds) || float.IsNaN(settings.panSeconds) || float.IsInfinity(settings.ovenSeconds) || float.IsInfinity(settings.panSeconds)) throw new ArgumentException("Invalid rule configuration");
             config = new RulesConfig { hitsToDrop = settings.hitsToDrop, ovenSeconds = settings.ovenSeconds, panSeconds = settings.panSeconds };
             for (int i = 0; i < 4; i++) Players[i] = new PlayerState { id = i, ingredient = (Ingredient)i };
         }
-        bool Active(int player) => Started && Winner < 0 && player >= 0 && player < 4;
-        public void Start() { if (Winner < 0) Started = true; }
+        bool Active(int player) => Started && !MatchOver && player >= 0 && player < 4;
+        public void Start() { if (!MatchOver) Started = true; }
+        public void Tick(double now)
+        {
+            if (!Started || MatchOver || double.IsNaN(now) || double.IsInfinity(now)) return;
+            if (double.IsNaN(clockStart)) clockStart = now;
+            if (now >= clockStart + RoundSeconds) Finish();
+        }
+        void Finish()
+        {
+            MatchOver = true;
+            int best = 0, bestCount = -1;
+            bool tie = false;
+            for (int i = 0; i < 4; i++)
+            {
+                int n = Players[i].burgers;
+                if (n > bestCount) { bestCount = n; best = i; tie = false; }
+                else if (n == bestCount) tie = true;
+            }
+            Winner = tie ? -1 : best;
+        }
         public bool CanAttack(int player) => Active(player) && Players[player].held < 0 && Players[player].carry < 0;
         public bool IsStunned(int player, double now) => player >= 0 && player < 4 && !double.IsNaN(now) && !double.IsInfinity(now) && now < Players[player].stunUntil;
         public bool HasOutstanding(int source)
@@ -123,7 +146,7 @@ namespace KitchenRumble.Pvp
         public int ReleaseFinishedOven(double now) => ReleaseFinished(now, Ingredient.Bun);
         int ReleaseFinished(double now, Ingredient kind)
         {
-            if (!Started || Winner >= 0 || double.IsNaN(now) || double.IsInfinity(now)) return -1;
+            if (!Started || MatchOver || double.IsNaN(now) || double.IsInfinity(now)) return -1;
             foreach (var station in Stations.Values)
             {
                 if (station.accepts != kind || station.food < 0) continue;
@@ -149,7 +172,7 @@ namespace KitchenRumble.Pvp
             if (Players[player].plate[kind] || (kind < 2 && !f.cooked)) return false;
             Players[player].plate[kind] = true; Players[player].held = -1; Foods.Remove(f.id);
             bool complete = true; foreach (bool layer in Players[player].plate) complete &= layer;
-            if (complete) Winner = player;
+            if (complete) { Players[player].burgers++; for (int i = 0; i < 4; i++) Players[player].plate[i] = false; }
             return true;
         }
         public int DashContact(int attacker, int target, long dash, double now = double.NaN, float knockYaw = 0f)
@@ -166,7 +189,7 @@ namespace KitchenRumble.Pvp
         }
         public bool LoseFood(int foodId)
         {
-            if (Winner >= 0 || !Foods.TryGetValue(foodId, out var f)) return false;
+            if (MatchOver || !Foods.TryGetValue(foodId, out var f)) return false;
             if (f.holder >= 0) Players[f.holder].held = -1;
             if (f.station >= 0) Stations[f.station].food = -1;
             return Foods.Remove(foodId);
