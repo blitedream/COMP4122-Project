@@ -30,10 +30,14 @@ namespace KitchenRumble.Pvp
             if (!show)
             {
                 if (hudRoot != null) hudRoot.gameObject.SetActive(false);
+                HideResults();
                 return;
             }
             if (hudRoot == null) BuildHud();
-            hudRoot.gameObject.SetActive(true);
+            bool over = world.over || world.winner >= 0;
+            hudRoot.gameObject.SetActive(!over);
+            UpdateResults();
+            if (over) return;
             UpdateScores();
             for (int layer = 0; layer < 4; layer++)
             {
@@ -53,11 +57,7 @@ namespace KitchenRumble.Pvp
                 hitFills[slot].localScale = new Vector3(Mathf.Max(0.001f, amount), 0.7f, 2.4f);
                 hitFills[slot].localPosition = new Vector3((amount - 1f) * 0.5f, 0f, 0f);
             }
-            string message = world.over
-                ? world.winner >= 0
-                    ? "PLAYER " + (world.winner + 1) + " WINS!\nMost burgers in 5:00.\nRestart to play another round."
-                    : "DRAW!\nSame number of burgers.\nRestart to play another round."
-                : world.feedback != null ? world.feedback[local] : "";
+            string message = world.feedback != null ? world.feedback[local] : "";
             if (message == null) message = "";
             if (shownMessage != message)
             {
@@ -317,6 +317,7 @@ namespace KitchenRumble.Pvp
 
         void ReleaseHud()
         {
+            ReleaseResults();
             if (hudRoot != null) Destroy(hudRoot.gameObject);
             if (hitBars == null) return;
             for (int slot = 0; slot < hitBars.Length; slot++)
