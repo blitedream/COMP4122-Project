@@ -28,6 +28,6 @@ Two 7.4-metre prep islands create a long central service lane. Pantry racks narr
 
 ## Scope and verification
 
-One human player plus three bots; no online multiplayer in this prototype. Three-minute rounds scored by burgers served. Food characters have running animation; the first-person camera has adjustable bob, sprint FOV and landing feedback. Hit effects use gravity-driven liquid droplets and surface splatter.
+One human player plus three bots; no online multiplayer in this prototype. Five-minute rounds scored by burgers served. Food characters have running animation; the first-person camera has adjustable bob, sprint FOV and landing feedback. Hit effects use gravity-driven liquid droplets and surface splatter.
 
 Run the executable with `-kitchenSmoke` for integration checks covering pickup, cutting, cooking, locomotion, kick range/facing/cooldown/obstruction/physical collision and route connectivity. It also generates preview images.
