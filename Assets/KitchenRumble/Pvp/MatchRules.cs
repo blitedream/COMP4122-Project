@@ -7,7 +7,7 @@ namespace KitchenRumble.Pvp
     [Serializable] public sealed class RulesConfig
     {
         public int hitsToDrop = 50;
-        public float ovenSeconds = 30, panSeconds = 30;
+        public float ovenSeconds = 20, panSeconds = 20;
     }
     [Serializable] public sealed class PlayerState
     {

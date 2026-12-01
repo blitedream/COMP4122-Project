@@ -20,6 +20,8 @@ namespace KitchenRumble.Pvp
         string shownMessage = "";
         Text[] scoreCounts;
         Text scoreClock;
+        GameObject countRoot;
+        Text countText;
         static Texture2D whitePixel;
 
         void UpdateHud()
@@ -48,8 +50,8 @@ namespace KitchenRumble.Pvp
                 if (shownHits[slot] == hits) continue;
                 shownHits[slot] = hits;
                 float amount = hits / (float)Mathf.Max(1, session.settings.hitsToDrop);
-                hitFills[slot].localScale = new Vector3(Mathf.Max(0.001f, amount), 0.7f, 1.4f);
-                hitFills[slot].localPosition = new Vector3((amount - 1f) * 0.5f, 0f, -0.2f);
+                hitFills[slot].localScale = new Vector3(Mathf.Max(0.001f, amount), 0.7f, 2.4f);
+                hitFills[slot].localPosition = new Vector3((amount - 1f) * 0.5f, 0f, 0f);
             }
             string message = world.over
                 ? world.winner >= 0
@@ -110,11 +112,14 @@ namespace KitchenRumble.Pvp
                 shownHits[slot] = -1;
                 if (motors[slot] == null) continue;
                 var body = motors[slot].GetComponent<BoxCollider>();
-                float top = body != null ? body.center.y + body.size.y * .5f + hitBarClearance : 1.1f;
+                var pose = posePivot != null && slot < posePivot.Length ? posePivot[slot] : null;
+                float top = body != null
+                    ? (pose != null ? body.size.y + hitBarClearance : body.center.y + body.size.y * .5f + hitBarClearance)
+                    : 1.1f;
                 var holder = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 holder.name = "Hit " + slot;
                 Destroy(holder.GetComponent<Collider>());
-                holder.transform.SetParent(motors[slot].transform, false);
+                holder.transform.SetParent(pose != null ? pose : motors[slot].transform, false);
                 holder.transform.localPosition = new Vector3(0f, top, 0f);
                 holder.transform.localRotation = Quaternion.identity;
                 holder.transform.localScale = new Vector3(0.5f, 0.05f, 0.02f);
@@ -124,7 +129,8 @@ namespace KitchenRumble.Pvp
                 Destroy(fill.GetComponent<Collider>());
                 fill.transform.SetParent(holder.transform, false);
                 fill.transform.localRotation = Quaternion.identity;
-                fill.transform.localScale = new Vector3(0f, 0.035f, 0.03f);
+                fill.transform.localScale = new Vector3(0f, 0.7f, 2.4f);
+                fill.transform.localPosition = new Vector3(-0.5f, 0f, 0f);
                 fill.GetComponent<Renderer>().sharedMaterial = BarMaterial(Colors[slot]);
                 hitBars[slot] = holder;
                 hitFills[slot] = fill.transform;
@@ -235,6 +241,39 @@ namespace KitchenRumble.Pvp
             int sec = (int)System.Math.Ceiling(left);
             string clock = (sec / 60) + ":" + (sec % 60).ToString("00");
             if (scoreClock.text != clock) scoreClock.text = clock;
+        }
+
+        void ShowCountdown(int n)
+        {
+            if (countText == null)
+            {
+                countRoot = new GameObject("Countdown", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+                var canvas = countRoot.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 80;
+                var scaler = countRoot.GetComponent<CanvasScaler>();
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1280, 720);
+                scaler.matchWidthOrHeight = .5f;
+                var font = Resources.Load<Font>("LilitaOne-Regular");
+                if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                countText = ScoreText(countRoot.transform, "Number", n.ToString(), font, 160);
+                var rect = countText.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+                rect.pivot = new Vector2(.5f, .5f);
+                rect.sizeDelta = new Vector2(420f, 220f);
+                rect.anchoredPosition = Vector2.zero;
+                countText.alignment = TextAnchor.MiddleCenter;
+                var outline = countText.GetComponent<Outline>();
+                outline.effectDistance = new Vector2(4f, -4f);
+            }
+            countText.text = n.ToString();
+            countRoot.SetActive(true);
+        }
+
+        void HideCountdown()
+        {
+            if (countRoot != null) countRoot.SetActive(false);
         }
 
         static Text ScoreText(Transform parent, string name, string value, Font font, int size)

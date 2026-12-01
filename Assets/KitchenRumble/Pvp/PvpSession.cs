@@ -42,6 +42,8 @@ namespace KitchenRumble.Pvp
         void Awake()
         {
             Instance = this; Application.runInBackground = true; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
+            var sky = Resources.Load<Material>("PaperSky");
+            if (sky != null) { RenderSettings.skybox = sky; DynamicGI.UpdateEnvironment(); }
             KitchenAudio.Verbose = Array.IndexOf(Environment.GetCommandLineArgs(), "-pvpAudioSmoke") >= 0 || PvpGame.EditorPlaytest;
             KitchenAudio.Boot(gameObject);
             KitchenVfx.Verbose = KitchenAudio.Verbose;

@@ -154,6 +154,7 @@ namespace KitchenRumble
         float wavePhase;
         float noiseSeed;
         readonly Collider[] overlapBuffer = new Collider[32];
+        readonly RaycastHit[] cameraHits = new RaycastHit[16];
 
         public void Knock(Vector3 away)
         {
@@ -781,20 +782,100 @@ namespace KitchenRumble
             if (length < 0.001f)
                 return desired;
 
-            float clearance = BodyClearance() + collisionRadius + 0.05f;
-            if (length <= clearance)
-                return desired;
-
             Vector3 direction = offset / length;
-            Vector3 origin = focus + direction * clearance;
-            float travel = length - clearance;
-            if (!Physics.SphereCast(origin, collisionRadius, direction, out RaycastHit hit, travel, ~0, QueryTriggerInteraction.Ignore))
-                return desired;
+            float start = 0.02f;
+            for (int i = 0; i < 8 && start < length; i++)
+            {
+                if (!InsideSelf(focus + direction * start))
+                    break;
+                start += 0.08f;
+            }
 
-            if (hit.transform == transform || hit.transform.IsChildOf(transform))
-                return desired;
+            Vector3 resolved = desired;
+            if (start < length)
+            {
+                Vector3 origin = focus + direction * start;
+                float travel = length - start;
+                float nearest = travel;
+                int count = Physics.SphereCastNonAlloc(origin, collisionRadius, direction, cameraHits, travel, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                {
+                    if (IsSelf(cameraHits[i].transform) || cameraHits[i].distance >= nearest)
+                        continue;
+                    nearest = cameraHits[i].distance;
+                    resolved = origin + direction * Mathf.Max(0f, cameraHits[i].distance - 0.04f);
+                }
+            }
 
-            return hit.point + hit.normal * collisionRadius;
+            if (InsideForeign(resolved))
+            {
+                Vector3 clear = focus;
+                Vector3 blocked = resolved;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 mid = (clear + blocked) * 0.5f;
+                    if (InsideForeign(mid))
+                        blocked = mid;
+                    else
+                        clear = mid;
+                }
+                resolved = clear;
+            }
+
+            const float margin = 0.4f;
+            Vector3 floorProbe = new Vector3(resolved.x, focus.y, resolved.z);
+            int floors = Physics.RaycastNonAlloc(floorProbe, Vector3.down, cameraHits, 6f, ~0, QueryTriggerInteraction.Ignore);
+            float floorY = float.NegativeInfinity;
+            for (int i = 0; i < floors; i++)
+            {
+                if (IsSelf(cameraHits[i].transform) || cameraHits[i].normal.y < 0.55f)
+                    continue;
+                if (cameraHits[i].point.y < focus.y && cameraHits[i].point.y > floorY)
+                    floorY = cameraHits[i].point.y;
+            }
+            if (floorY > float.NegativeInfinity && resolved.y < floorY + margin)
+                resolved.y = floorY + margin;
+
+            Vector3 ceilingProbe = new Vector3(resolved.x, Mathf.Min(resolved.y, focus.y), resolved.z);
+            if (Physics.Raycast(ceilingProbe, Vector3.up, out RaycastHit ceiling, 8f, ~0, QueryTriggerInteraction.Ignore)
+                && !IsSelf(ceiling.transform) && ceiling.normal.y < -0.45f && ceiling.point.y > focus.y + 1f)
+            {
+                float cap = ceiling.point.y - margin;
+                if (resolved.y > cap)
+                    resolved.y = cap;
+            }
+            return resolved;
+        }
+
+        bool IsSelf(Transform hitTransform)
+        {
+            return hitTransform == transform || hitTransform.IsChildOf(transform);
+        }
+
+        bool InsideSelf(Vector3 point)
+        {
+            int count = Physics.OverlapSphereNonAlloc(point, 0.02f, overlapBuffer, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (overlapBuffer[i] != null && IsSelf(overlapBuffer[i].transform))
+                    return true;
+            }
+            return false;
+        }
+
+        bool InsideForeign(Vector3 point)
+        {
+            int count = Physics.OverlapSphereNonAlloc(point, collisionRadius, overlapBuffer, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (overlapBuffer[i] == null)
+                    continue;
+                Transform hitTransform = overlapBuffer[i].transform;
+                if (hitTransform == transform || hitTransform.IsChildOf(transform))
+                    continue;
+                return true;
+            }
+            return false;
         }
     }
 }
