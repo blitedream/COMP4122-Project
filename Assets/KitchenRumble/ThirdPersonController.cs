@@ -244,7 +244,8 @@ namespace KitchenRumble
             Keyboard keyboard = LocalView && !Application.isBatchMode ? Keyboard.current : null;
             Mouse mouse = LocalView && !Application.isBatchMode ? Mouse.current : null;
 
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            if (Pvp.PvpSession.Instance != null && Pvp.PvpSession.Instance.MatchMenuOpen) { keyboard = null; mouse = null; }
+            if (Pvp.PvpSession.Instance == null && keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
@@ -272,10 +273,10 @@ namespace KitchenRumble
             Quaternion orbit = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 focus = transform.position + aimOffset;
             Vector3 desired = focus + orbit * new Vector3(0f, 0f, -cameraDistance);
-            desired = PullOutOfWalls(focus, desired);
+
 
             float t = 1f - Mathf.Exp(-followSharpness * Time.deltaTime);
-            cameraTransform.position = Vector3.Lerp(cameraTransform.position, desired, t);
+            cameraTransform.position = PullOutOfWalls(focus, Vector3.Lerp(cameraTransform.position, desired, t));
             Vector3 toFocus = focus - cameraTransform.position;
             if (toFocus.sqrMagnitude > 0.0001f)
                 cameraTransform.rotation = Quaternion.LookRotation(toFocus, Vector3.up);
@@ -288,7 +289,9 @@ namespace KitchenRumble
             if (HoldCamera || mouse == null || Cursor.lockState != CursorLockMode.Locked)
                 return;
 
-            Vector2 delta = mouse.delta.ReadValue() * lookSensitivity;
+            var session = Pvp.PvpSession.Instance;
+            float multiplier = session != null ? session.MouseSensitivity : 1f;
+            Vector2 delta = mouse.delta.ReadValue() * (lookSensitivity * multiplier);
             yaw += delta.x;
             pitch = Mathf.Clamp(pitch - delta.y, minPitch, maxPitch);
 
@@ -463,7 +466,7 @@ namespace KitchenRumble
             {
                 if (IsOwnCollider(hits[i].collider))
                     continue;
-                if (hits[i].distance >= best)
+                if (Vector3.Dot(hits[i].normal, direction) >= -0.0001f || hits[i].distance >= best)
                     continue;
 
                 best = hits[i].distance;
@@ -513,6 +516,25 @@ namespace KitchenRumble
 
         void PushOut(Vector3 preferred)
         {
+            // Resolve shallow overlaps using the actual contact normal before looking for an escape route.
+            for (int pass = 0; pass < 4; pass++)
+            {
+                Vector3 center = transform.TransformPoint(body.center);
+                int count = Physics.OverlapBoxNonAlloc(center, FullHalf(), overlapBuffer, transform.rotation, ~0, QueryTriggerInteraction.Ignore);
+                Vector3 correction = Vector3.zero;
+                for (int i = 0; i < count; i++)
+                {
+                    Collider other = overlapBuffer[i];
+                    if (IsOwnCollider(other)) continue;
+                    if (Physics.ComputePenetration(body, transform.position, transform.rotation,
+                        other, other.transform.position, other.transform.rotation, out Vector3 axis, out float depth)
+                        && depth > correction.magnitude)
+                        correction = axis * (depth + .008f);
+                }
+                if (correction == Vector3.zero) break;
+                transform.position += correction;
+                if (!OverlapsNow()) return;
+            }
             Vector3 stuck = transform.position;
             Vector3 pref = preferred.sqrMagnitude > 0.0001f ? preferred.normalized : Vector3.up;
             Vector3[] dirs =

@@ -24,14 +24,14 @@ namespace KitchenRumble.Pvp
             }
             address.targetGraphic = address.GetComponent<Image>();
             soloButton.onClick.AddListener(() => { KitchenAudio.PlayUiClick(); session.StartSolo(); });
-            hostButton.onClick.AddListener(() => { KitchenAudio.PlayUiClick(); session.EnterPractice(); });
-            joinButton.onClick.AddListener(() => { KitchenAudio.PlayUiClick(); session.EnterPractice(); });
+            hostButton.onClick.AddListener(() => { KitchenAudio.PlayUiClick(); session.OpenRoom(true); });
+            joinButton.onClick.AddListener(() => { KitchenAudio.PlayUiClick(); session.OpenRoom(false); });
             address.onValueChanged.AddListener(session.SetAddress);
             if (FindFirstObjectByType<EventSystem>() == null)
                 new GameObject("Lobby Event System", typeof(EventSystem), typeof(InputSystemUIInputModule));
             var background = transform.Find("Lobby Background");
             if (background != null) background.gameObject.SetActive(false);
-            address.gameObject.SetActive(true);
+            address.gameObject.SetActive(false);
             Dress();
             PvpCredits.AttachLobby(transform);
         }
@@ -99,8 +99,8 @@ namespace KitchenRumble.Pvp
             var hostLabel = hostButton.GetComponentInChildren<Text>();
             var joinLabel = joinButton.GetComponentInChildren<Text>();
             if (soloLabel != null) Tilt(soloLabel.gameObject);
-            if (hostLabel != null) Tilt(hostLabel.gameObject);
-            if (joinLabel != null) Tilt(joinLabel.gameObject);
+            if (hostLabel != null) { hostLabel.text = "HOST GAME"; Tilt(hostLabel.gameObject); }
+            if (joinLabel != null) { joinLabel.text = "JOIN GAME"; Tilt(joinLabel.gameObject); }
         }
 
         static void Park(RectTransform rect, Vector2 size, float y)

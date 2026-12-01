@@ -14,7 +14,7 @@ namespace KitchenRumble.Pvp
         public int id, hits, held = -1, burgers;
         public Ingredient ingredient;
         public bool[] plate = new bool[4];
-        public double stunUntil;
+        public double stunUntil, respawnAt;
         public float knockYaw;
         public int carry = -1, carriedBy = -1;
     }
@@ -56,7 +56,7 @@ namespace KitchenRumble.Pvp
             config = new RulesConfig { hitsToDrop = settings.hitsToDrop, ovenSeconds = settings.ovenSeconds, panSeconds = settings.panSeconds };
             for (int i = 0; i < 4; i++) Players[i] = new PlayerState { id = i, ingredient = (Ingredient)i };
         }
-        bool Active(int player) => Started && !MatchOver && player >= 0 && player < 4;
+        bool Active(int player) => Started && !MatchOver && player >= 0 && player < 4 && Players[player].respawnAt == 0;
         public void Start() { if (!MatchOver) Started = true; }
         public void Tick(double now)
         {
@@ -94,7 +94,7 @@ namespace KitchenRumble.Pvp
             var unique = new HashSet<int>(contacts);
             foreach (int target in unique)
             {
-                if (target < 0 || target >= 4 || target == attacker) continue;
+                if (target < 0 || target >= 4 || target == attacker || !Active(target)) continue;
                 var p = Players[target]; p.hits++;
                 if (p.hits < config.hitsToDrop) continue;
                 p.hits = 0;
@@ -106,7 +106,7 @@ namespace KitchenRumble.Pvp
         public bool LiftPlayer(int player, int target, double now)
         {
             if (!CanAttack(player) || IsStunned(player, now) || target < 0 || target >= 4 || target == player) return false;
-            if (!IsStunned(target, now) || Players[target].carriedBy >= 0) return false;
+            if (!Active(target) || !IsStunned(target, now) || Players[target].carriedBy >= 0) return false;
             Players[player].carry = target;
             Players[target].carriedBy = player;
             return true;
@@ -177,7 +177,7 @@ namespace KitchenRumble.Pvp
         }
         public int DashContact(int attacker, int target, long dash, double now = double.NaN, float knockYaw = 0f)
         {
-            if (!CanAttack(attacker) || target < 0 || target >= 4 || target == attacker || dash < lastDash[attacker]) return -1;
+            if (!CanAttack(attacker) || target < 0 || target >= 4 || target == attacker || !Active(target) || dash < lastDash[attacker]) return -1;
             bool timed = !double.IsNaN(now) && !double.IsInfinity(now);
             if (timed && now < Players[target].stunUntil) return -1;
             if (dash > lastDash[attacker]) { lastDash[attacker] = dash; dashVictims[attacker].Clear(); }
@@ -193,6 +193,22 @@ namespace KitchenRumble.Pvp
             if (f.holder >= 0) Players[f.holder].held = -1;
             if (f.station >= 0) Stations[f.station].food = -1;
             return Foods.Remove(foodId);
+        }
+        public bool BinPlayer(int player, double now)
+        {
+            if (!Active(player) || double.IsNaN(now) || double.IsInfinity(now)) return false;
+            FallOut(player);
+            Players[player].hits = 0;
+            Players[player].respawnAt = now + 5;
+            return true;
+        }
+        public bool ReturnFromBin(int player, double now)
+        {
+            if (!Started || MatchOver || player < 0 || player >= Players.Length) return false;
+            var state = Players[player];
+            if (state.respawnAt == 0 || !(now >= state.respawnAt)) return false;
+            state.respawnAt = 0;
+            return true;
         }
         public void FallOut(int player)
         {

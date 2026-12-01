@@ -13,7 +13,7 @@ namespace KitchenRumble.Editor
 
         static void ApplyOpenScene()
         {
-            if (SessionState.GetBool("KitchenCelSceneApplied3", false))
+            if (EditorApplication.isPlayingOrWillChangePlaymode || SessionState.GetBool("KitchenCelSceneApplied3", false))
                 return;
 
             Shader shader = Shader.Find("KitchenRumble/Cel");

@@ -13,5 +13,5 @@ try {
  if(!$hostProcess.WaitForExit(110000)){throw 'AI test timeout'}
  $log=Get-Content $hostLog -Raw
  if($log -notmatch 'AI TEST PASS' -or $log -match 'Exception:|AI TEST FAIL'){throw "AI gameplay failed: $hostLog"}
- Write-Output "PASS: $Humans human clients plus AI, autonomous complete match and AI winner"
+ Write-Output "PASS: $Humans human clients plus AI, autonomous pickup, cooking and one completed burger"
 } finally {foreach($p in $children){if(!$p.HasExited){Stop-Process -Id $p.Id}}}
