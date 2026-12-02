@@ -6,6 +6,10 @@ public sealed partial class PvpGame {
  readonly List<Vector3>[] botPaths={new List<Vector3>(),new List<Vector3>(),new List<Vector3>(),new List<Vector3>()};
  readonly float[] botPlanAt=new float[4],botUseAt=new float[4],botStuckAt=new float[4];
  readonly Vector3[] botPrevious=new Vector3[4],botGoals=new Vector3[4];
+ readonly float[] botProbeAt = new float[4], botJumpAt = new float[4], botSteerUntil = new float[4];
+ readonly Vector2[] botJumpSteering = new Vector2[4];
+ readonly int[] botLastHits = new int[4];
+ readonly RaycastHit[] botProbeHits = new RaycastHit[24];
  const float GridStep=.55f;const int GridWidth=32,GridHeight=32;
  bool[] botWalkable;float navY;
  Vector3 GridPoint(int id)=>new Vector3(-8.5f+(id%GridWidth)*GridStep,navY,-20+(id/GridWidth)*GridStep);
@@ -58,10 +62,67 @@ public sealed partial class PvpGame {
     if(FlatDistance(position,goal)<.72f)frame.move=Vector2.zero;
    }
    if(use&&close&&Time.unscaledTime>=botUseAt[slot]){botUseAt[slot]=Time.unscaledTime+.4f;InteractTarget(slot,actionKind,actionId);}
-   if(Time.unscaledTime>botStuckAt[slot]){if((frame.move.sqrMagnitude>.1f&&FlatDistance(position,botPrevious[slot])<.15f)||(opponent>=0&&goal.y-position.y>.8f&&FlatDistance(position,goal)<1.5f)){frame.jump=true;botPlanAt[slot]=0;}botPrevious[slot]=position;botStuckAt[slot]=Time.unscaledTime+1.2f;}
+   if(Time.unscaledTime>botStuckAt[slot]){if(frame.move.sqrMagnitude>.1f&&FlatDistance(position,botPrevious[slot])<.15f)botPlanAt[slot]=0;botPrevious[slot]=position;botStuckAt[slot]=Time.unscaledTime+1.2f;}
+   PlanBotJump(slot, frame, goal, opponent, use && close);
    Accept(slot,frame);
   }
  }
+
+ void PlanBotJump(int slot, InputFrame input, Vector3 goal, int opponent, bool usingStationOrFood)
+ {
+  var motor = motors[slot];
+  var player = session.Rules.Players[slot];
+  float now = Time.time;
+  if (motor.Locked || Binned(slot) || player.carriedBy >= 0 || session.Rules.IsStunned(slot, Time.timeAsDouble))
+  {
+   botSteerUntil[slot] = 0f;
+   return;
+  }
+  // Hold heading through takeoff so a fresh path cannot steer the bot off the ledge.
+  if (now < botSteerUntil[slot] && !usingStationOrFood)
+   input.move = botJumpSteering[slot];
+  if (now < botProbeAt[slot]) return;
+  botProbeAt[slot] = now + .12f;
+  bool hit = player.hits > botLastHits[slot];
+  botLastHits[slot] = player.hits;
+  if (now < botJumpAt[slot] || motor.IsAirborne || usingStationOrFood || motor.jumpHeight <= 0f) return;
+
+  var bounds = motor.GetComponent<BoxCollider>().bounds;
+  Vector3 center = bounds.center;
+  Vector3 delta = goal - motor.transform.position;
+  Vector3 towardGoal = Vector3.ProjectOnPlane(delta, Vector3.up);
+  float climb = motor.jumpHeight * .9f;
+  float takeoffDistance = motor.moveSpeed * Mathf.Sqrt(2f * climb / Mathf.Max(1f, motor.gravity));
+  bool elevated = delta.y > .65f && delta.y <= climb && towardGoal.magnitude < takeoffDistance;
+  bool dodge = hit && opponent >= 0 && towardGoal.sqrMagnitude < 2.25f;
+  Vector3 heading = elevated ? towardGoal.normalized : new Vector3(input.move.x, 0f, input.move.y);
+  float reach = Mathf.Max(bounds.extents.x, bounds.extents.z) + Mathf.Min(takeoffDistance * .5f, 1.2f);
+  Vector3 front = new Vector3(center.x, bounds.min.y + .12f, center.z);
+  bool step = heading.sqrMagnitude > .01f &&
+   (BotObstacle(front, heading, reach) || BotObstacle(center, heading, reach));
+  if (!elevated && !step && !dodge) return;
+  Vector3 head = new Vector3(center.x, bounds.max.y + .03f, center.z);
+  if (BotObstacle(head, Vector3.up, climb)) return;
+  if (heading.sqrMagnitude > .01f && BotObstacle(front + Vector3.up * climb, heading, reach)) return;
+
+  input.jump = true;
+  botJumpAt[slot] = now + (dodge ? 3.2f + slot * .2f : 1.1f);
+  if (elevated || step)
+  {
+   botJumpSteering[slot] = new Vector2(heading.x, heading.z);
+   input.move = botJumpSteering[slot];
+   botSteerUntil[slot] = now + .12f + Mathf.Sqrt(2f * climb / Mathf.Max(1f, motor.gravity));
+  }
+ }
+
+ bool BotObstacle(Vector3 origin, Vector3 direction, float distance)
+ {
+  int count = Physics.RaycastNonAlloc(origin, direction, botProbeHits, distance, ~0, QueryTriggerInteraction.Ignore);
+  for (int i = 0; i < count; i++)
+   if (StaticObstacle(botProbeHits[i].collider)) return true;
+  return false;
+ }
+
  static float FlatDistance(Vector3 a,Vector3 b)=>Vector2.Distance(new Vector2(a.x,a.z),new Vector2(b.x,b.z));
 }
 }
