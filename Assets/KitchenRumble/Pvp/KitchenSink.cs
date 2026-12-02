@@ -10,6 +10,8 @@ namespace KitchenRumble.Pvp
         Transform basin;
         float hoverHeight;
         ParticleSystem water;
+        MeshRenderer surface;
+        MaterialPropertyBlock surfaceProperties;
         bool running;
 
         public Bounds Box { get; private set; }
@@ -22,6 +24,7 @@ namespace KitchenRumble.Pvp
             {
                 float t = Time.time;
                 float bob = Mathf.Sin(t * 1.55f) * 0.055f + Mathf.Sin(t * 0.7f) * 0.028f;
+                if (surface != null) return surface.bounds.center + Vector3.up * (.018f + bob * .45f);
                 return BowlPoint + Vector3.up * (hoverHeight + bob);
             }
         }
@@ -44,6 +47,8 @@ namespace KitchenRumble.Pvp
             Box = box;
             FindBasin();
             faucet = FindFaucet(box);
+            var waterPlane = transform.Find("Basin water");
+            if (waterPlane != null) surface = waterPlane.GetComponent<MeshRenderer>();
             if (water == null) water = BuildWater();
             SetRunning(false);
         }
@@ -52,6 +57,18 @@ namespace KitchenRumble.Pvp
         {
             if (water == null || running == on) return;
             running = on;
+            if (surface != null)
+            {
+                // Project the spout onto the actual water plane. Its local XY axes span the bowl.
+                var plane = new Plane(surface.transform.forward, surface.transform.position);
+                var stream = new Ray(faucet.position, faucet.forward);
+                var impact = plane.Raycast(stream, out float distance) ? stream.GetPoint(distance) : plane.ClosestPointOnPlane(stream.origin);
+                Vector3 local = surface.transform.InverseTransformPoint(impact);
+                if (surfaceProperties == null) surfaceProperties = new MaterialPropertyBlock();
+                surfaceProperties.SetVector("_Tap", new Vector4(local.x, local.y, 0, 0));
+                surfaceProperties.SetFloat("_Washing", on ? 1f : 0f);
+                surface.SetPropertyBlock(surfaceProperties);
+            }
             var emission = water.emission;
             emission.enabled = on;
             if (on)

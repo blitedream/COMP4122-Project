@@ -36,12 +36,15 @@ public sealed partial class PvpGame {
   for(int n=0;n<botWalkable.Length;n++){
    Vector3 probe=GridPoint(n);probe.y=probeTop;
    float floor=float.NegativeInfinity;
+   Vector3 normal=Vector3.up;
    foreach(var hit in Physics.RaycastAll(probe,Vector3.down,9f,~0,QueryTriggerInteraction.Ignore)){
-    if(StaticObstacle(hit.collider)&&hit.normal.y>.8f)floor=Mathf.Max(floor,hit.point.y);
+    if(StaticObstacle(hit.collider)&&hit.normal.y>.8f&&hit.point.y>floor){floor=hit.point.y;normal=hit.normal;}
    }
    if(float.IsNegativeInfinity(floor))continue;
    navHeights[n]=floor;
-   Vector3 body=GridPoint(n)+Vector3.up*.49f;
+   // Keep the uphill corner of the clearance box above the supporting ramp.
+   float footprintRise=.30f*(Mathf.Abs(normal.x)+Mathf.Abs(normal.z))/normal.y;
+   Vector3 body=GridPoint(n)+Vector3.up*(.49f+footprintRise);
    botWalkable[n]=!Physics.OverlapBox(body,new Vector3(.3f,.42f,.3f),Quaternion.identity,~0,QueryTriggerInteraction.Ignore).Any(StaticObstacle);
   }
   if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-pvpAiTest")>=0){var grid=new System.Text.StringBuilder();for(int z=0;z<GridHeight;z++){for(int x=0;x<GridWidth;x++)grid.Append(botWalkable[z*GridWidth+x]?'.':'#');grid.AppendLine();}Debug.Log("[PVP] NAVGRID y="+probeTop+"\n"+grid);}

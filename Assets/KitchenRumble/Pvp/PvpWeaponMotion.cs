@@ -8,7 +8,7 @@ namespace KitchenRumble.Pvp
         static float Ease(float t, float start, float end) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, t));
         static float Pulse(float t, float start, float peak, float end) => Ease(t, start, peak) - Ease(t, peak, end);
 
-        public static void Sample(int weapon, float phase, bool inspect, out Vector3 offset, out Quaternion rotation)
+        public static void Sample(int weapon, float phase, out Vector3 offset, out Quaternion rotation)
         {
             float t = Mathf.Clamp01(phase);
             float arc = Mathf.Sin(t * Mathf.PI);
@@ -20,7 +20,7 @@ namespace KitchenRumble.Pvp
                     float lift = Pulse(t, 0, .22f, .34f) + .78f * Pulse(t, .47f, .65f, .77f);
                     float chop = Pulse(t, .23f, .36f, .55f) + Pulse(t, .66f, .79f, 1);
                     offset.y = .09f * lift - .065f * chop;
-                    rotation = Quaternion.Euler(inspect ? 32f * arc : 0, 0, 22f * lift - 40f * chop);
+                    rotation = Quaternion.Euler(0, 0, 22f * lift - 40f * chop);
                     break;
                 case 1: // Scoop underneath, lift and roll the slotted head over.
                     float scoop = Pulse(t, 0, .24f, .50f);
@@ -32,7 +32,7 @@ namespace KitchenRumble.Pvp
                     float draw = Pulse(t, 0, .40f, .62f);
                     float follow = Pulse(t, .40f, .66f, 1);
                     offset = new Vector3(-.12f * draw + .09f * follow, .04f * draw, 0);
-                    rotation = Quaternion.Euler(inspect ? -26f * draw + 32f * follow : 8f * follow,
+                    rotation = Quaternion.Euler(8f * follow,
                         -22f * draw + 22f * follow, 36f * draw - 55f * follow);
                     break;
                 case 3: // Spin from the pommel ring and catch with a brief recoil.

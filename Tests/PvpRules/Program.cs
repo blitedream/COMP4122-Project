@@ -86,7 +86,22 @@ class Program
   spread.Players[1].burgers=9;spread.Players[3].burgers=2;
   spread.Tick(0);spread.Tick(300);Check(spread.Winner==3,"ranking uses occupied slots even when they are not adjacent");
   CheckEventSchedule();
+  CheckThrownWeaponHit();
   Console.WriteLine("PASS: "+checks+" authoritative PVP rule checks");
+ }
+ static void CheckThrownWeaponHit()
+ {
+  var rules=new MatchRules(new RulesConfig{hitsToDrop=2});
+  rules.Start();
+  Check(rules.RegisterWeaponHit(0,0)<0 && rules.Players[0].hits==0,"throw never hits the sender");
+  Check(rules.RegisterWeaponHit(0,1)<0 && rules.Players[1].hits==1,"throw adds one ordinary hit");
+  var drops=rules.CompleteKnifeTurn(2,1,new[]{1});
+  Check(drops.Count==1 && rules.Foods[drops[0]].source==1 && rules.Players[1].hits==0,"a swing completes the same ingredient meter");
+  rules.CompleteKnifeTurn(2,2,new[]{1});
+  int food=rules.RegisterWeaponHit(0,1);
+  Check(food>=0 && rules.Foods[food].source==1 && rules.Players[1].hits==0,"a throw completes the same ingredient meter");
+  rules.BinPlayer(1,1);
+  Check(rules.RegisterWeaponHit(0,1)<0 && rules.Players[1].hits==0,"no thrown hits during respawn");
  }
  static void CheckEventSchedule()
  {

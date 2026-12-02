@@ -149,14 +149,20 @@ namespace KitchenRumble.Pvp
             var unique = new HashSet<int>(contacts);
             foreach (int target in unique)
             {
-                if (target < 0 || target >= 4 || target == attacker || !Active(target)) continue;
-                var p = Players[target]; p.hits++;
-                if (p.hits < config.hitsToDrop) continue;
-                p.hits = 0;
-                var food = new FoodState { id = nextFood++, source = target, ingredient = p.ingredient, location = Location.Ground };
-                Foods.Add(food.id, food); spawned.Add(food.id);
+                int food = RegisterWeaponHit(attacker, target);
+                if (food >= 0) spawned.Add(food);
             }
             return spawned;
+        }
+        public int RegisterWeaponHit(int attacker, int target)
+        {
+            if (!Active(attacker) || !Active(target) || attacker == target) return -1;
+            var player = Players[target];
+            if (++player.hits < config.hitsToDrop) return -1;
+            player.hits = 0;
+            var food = new FoodState { id = nextFood++, source = target, ingredient = player.ingredient, location = Location.Ground };
+            Foods.Add(food.id, food);
+            return food.id;
         }
         public bool LiftPlayer(int player, int target, double now)
         {

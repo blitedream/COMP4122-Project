@@ -57,7 +57,7 @@ namespace KitchenRumble.Pvp
             pose.localScale = new Vector3(1f-.014f*beat,1f+.025f*beat,1f);
             pose.localRotation = Quaternion.Euler(0,Mathf.Sin(now*1.3f)*5f,leap*-7f);
             var restRotation = Quaternion.Euler(6,-10,42+beat*3);
-            PvpWeaponMotion.Sample(shownWeapon, t, false, out var offset, out var rotation);
+            PvpWeaponMotion.Sample(shownWeapon, t, out var offset, out var rotation);
             grip.localPosition = gripHome + restRotation * offset;
             grip.localRotation = restRotation * rotation;
             if (expression != null && faceStyle != null)

@@ -43,7 +43,7 @@ namespace KitchenRumble.Pvp
             for (int owner = 0; owner < plates.Length; owner++)
             {
                 bool mine = owner == local;
-                float width = mine ? 1.04f : .95f;
+                float width = mine ? 1.20f : 1.10f;
                 Vector3 seat = plates[owner] + Vector3.up * .028f;
                 var plate = template != null ? Instantiate(template.gameObject) : GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 plate.name = "P" + (owner + 1) + " plate";
@@ -76,7 +76,7 @@ namespace KitchenRumble.Pvp
                 border.transform.SetParent(plate.transform,true);
                 Vector3 inward=(tableCenter-plates[owner]).normalized;
                 var anchor=new GameObject("My plate marker").transform;
-                anchor.position=seat+inward*.62f+Vector3.up*.20f;
+                anchor.position=seat+inward*(width*.5f+.1f)+Vector3.up*.20f;
                 anchor.SetParent(plate.transform,true);
                 Label(anchor,"YOUR PLATE",Vector3.zero,.12f,Color.white);
             }
@@ -128,7 +128,7 @@ namespace KitchenRumble.Pvp
             actionHint.text = world.over || intro || player.respawnAt>0 ? ""
                 : player.carry>=0 ? "Q   Throw rival     /     E   Use bin"
                 : player.held>=0 ? "E   Use station or plate     /     Q   Throw"
-                : PvpWeaponCatalog.Name(equippedWeapons[local])+"    /    1–4 Switch    /    F Inspect    /    E Pick up";
+                : PvpWeaponCatalog.Name(equippedWeapons[local])+"    /    1–4 Switch    /    F Throw weapon    /    E Pick up";
             if (player.burgers > displayedCredits) creditFlashUntil = Time.unscaledTime + 2.5f;
             displayedCredits = player.burgers;
             int filled = 0;
