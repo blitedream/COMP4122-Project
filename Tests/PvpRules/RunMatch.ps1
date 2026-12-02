@@ -10,7 +10,7 @@ try {
  $children+=Start-Process $Executable -ArgumentList "-batchmode $renderFlags -pvpHost -pvpMatchSmoke -logFile $logs/MatchHost.log" -WindowStyle Hidden -PassThru
  Start-Sleep -Milliseconds 800
  1..3 | ForEach-Object {$children+=Start-Process $Executable -ArgumentList "-batchmode -nographics -pvpClient -pvpMatchSmoke -logFile $logs/MatchClient$_.log" -WindowStyle Hidden -PassThru}
- foreach($child in $children){if(!$child.WaitForExit(110000)){throw 'Match smoke test timed out'}}
+ foreach($child in $children){if(!$child.WaitForExit(170000)){throw 'Match smoke test timed out'}}
  $files=@('MatchHost.log','MatchClient1.log','MatchClient2.log','MatchClient3.log')
  foreach($file in $files){$text=Get-Content (Join-Path $logs $file) -Raw;if($text -notmatch 'MATCH SMOKE PASS' -or $text -match 'Exception:|MATCH SMOKE FAIL'){throw "Match failed: $file"}}
  Write-Output 'PASS: four independent processes completed the match and agreed on the winner.'

@@ -11,7 +11,9 @@ namespace KitchenRumble.Pvp
         RectTransform hudRoot;
         RawImage[] burgerLayers;
         bool[] burgerLit;
-        Transform[] hitFills;
+        RectTransform[] hitFills;
+        BoxCollider[] hitBodies;
+        Camera hitCamera;
         GameObject[] hitBars;
         int[] shownHits;
         RectTransform dashRoot;
@@ -24,9 +26,92 @@ namespace KitchenRumble.Pvp
         Text countText;
         static Texture2D whitePixel;
 
+        int displayedCredits;
+        float creditFlashUntil;
+        Text plateProgress, actionHint;
+
+        readonly float[] plateSurface = new float[4];
+        static readonly Color[] ServingColors = {
+            new Color(.89f,.49f,.18f), new Color(.40f,.19f,.10f),
+            new Color(1f,.82f,.05f), new Color(.88f,.10f,.11f)
+        };
+
+        void BuildServingPlates(Transform template)
+        {
+            var ceramic = Resources.Load<Material>("ServingPlate");
+            var tint = new MaterialPropertyBlock();
+            for (int owner = 0; owner < plates.Length; owner++)
+            {
+                bool mine = owner == local;
+                float width = mine ? 1.04f : .95f;
+                Vector3 seat = plates[owner] + Vector3.up * .028f;
+                var plate = template != null ? Instantiate(template.gameObject) : GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                plate.name = "P" + (owner + 1) + " plate";
+                plate.SetActive(true);
+                foreach (var collider in plate.GetComponentsInChildren<Collider>()) collider.enabled=false;
+                if(template==null)plate.transform.localScale=new Vector3(1,.04f,1);
+                MeshBounds(plate,out Bounds bounds);
+                plate.transform.localScale *= width / Mathf.Max(.01f, Mathf.Max(bounds.size.x,bounds.size.z));
+                MeshBounds(plate,out bounds);
+                plate.transform.position += seat - new Vector3(bounds.center.x,bounds.min.y,bounds.center.z);
+                MeshBounds(plate,out bounds);
+                plateSurface[owner] = bounds.max.y;
+
+                tint.SetColor("_BaseColor",ServingColors[owner]);
+                foreach(var renderer in plate.GetComponentsInChildren<MeshRenderer>())
+                {
+                    var materials=renderer.sharedMaterials;
+                    for(int i=0;i<materials.Length;i++)materials[i]=ceramic;
+                    renderer.sharedMaterials=materials;
+                    renderer.SetPropertyBlock(tint);
+                }
+                if (!mine) continue;
+                // Keep the ownership mark visible even when the burger covers the centre.
+                var border=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                border.name="Your plate rim";
+                border.GetComponent<Collider>().enabled=false;
+                border.transform.position=seat;
+                border.transform.localScale=new Vector3(width+.10f,.012f,width+.10f);
+                border.GetComponent<MeshRenderer>().sharedMaterial=ceramic;
+                border.transform.SetParent(plate.transform,true);
+                Vector3 inward=(tableCenter-plates[owner]).normalized;
+                var anchor=new GameObject("My plate marker").transform;
+                anchor.position=seat+inward*.62f+Vector3.up*.20f;
+                anchor.SetParent(plate.transform,true);
+                Label(anchor,"YOUR PLATE",Vector3.zero,.12f,Color.white);
+            }
+        }
+
+        void SyncServingPlates()
+        {
+            for (int owner = 0; owner < plates.Length; owner++)
+            {
+                bool changed = false;
+                bool[] layers = world.players[owner].plate;
+                for (int layer = 0; layer < layers.Length; layer++)
+                {
+                    var obj = platedModels[owner, layer];
+                    if (layers[layer] == (obj != null)) continue;
+                    changed = true;
+                    if (layers[layer]) platedModels[owner, layer] = PlateModel(owner, layer);
+                    else
+                    {
+                        Destroy(obj);
+                        platedModels[owner, layer] = null;
+                        if (layer == 0 && bunTops[owner] != null)
+                        {
+                            Destroy(bunTops[owner]);
+                            bunTops[owner] = null;
+                        }
+                    }
+                }
+                if (changed) StackPlate(owner);
+            }
+        }
+
         void UpdateHud()
         {
-            bool show = bound && world != null && local >= 0 && session.State.running;
+            bool show = bound && world != null && local >= 0 && session.State.running && !session.MatchMenuOpen;
             if (!show)
             {
                 if (hudRoot != null) hudRoot.gameObject.SetActive(false);
@@ -39,14 +124,26 @@ namespace KitchenRumble.Pvp
             UpdateResults();
             if (over) return;
             UpdateScores();
+            var player = world.players[local];
+            actionHint.text = world.over || intro || player.respawnAt>0 ? ""
+                : player.carry>=0 ? "Q   Throw rival     /     E   Use bin"
+                : player.held>=0 ? "E   Use station or plate     /     Q   Throw"
+                : (equippedWeapons[local]==1 ? "Spatula" : "Knife")+"     /     1 · 2   Switch     /     E   Pick up";
+            if (player.burgers > displayedCredits) creditFlashUntil = Time.unscaledTime + 2.5f;
+            displayedCredits = player.burgers;
+            int filled = 0;
             for (int layer = 0; layer < 4; layer++)
             {
+                if (player.plate[layer]) filled++;
                 bool lit = world.players[local].plate[layer];
                 if (burgerLit[layer] == lit) continue;
                 burgerLit[layer] = lit;
                 int height = layer == 0 ? 25 : 18;
                 burgerLayers[layer].texture = KitchenUi.Icon(layer, lit, Mathf.RoundToInt(burgerWidth), height);
             }
+            plateProgress.text = Time.unscaledTime < creditFlashUntil
+                ? "SERVED   +1 CREDIT"
+                : "YOUR PLATE   " + filled + "/4";
             for (int slot = 0; slot < motors.Length; slot++)
             {
                 if (hitFills[slot] == null) continue;
@@ -54,8 +151,7 @@ namespace KitchenRumble.Pvp
                 if (shownHits[slot] == hits) continue;
                 shownHits[slot] = hits;
                 float amount = hits / (float)Mathf.Max(1, session.settings.hitsToDrop);
-                hitFills[slot].localScale = new Vector3(Mathf.Max(0.001f, amount), 0.7f, 2.4f);
-                hitFills[slot].localPosition = new Vector3((amount - 1f) * 0.5f, 0f, 0f);
+                hitFills[slot].anchorMax = new Vector2(Mathf.Clamp01(amount),1f);
             }
             string message = world.feedback != null ? world.feedback[local] : "";
             if (message == null) message = "";
@@ -104,37 +200,19 @@ namespace KitchenRumble.Pvp
                 image.rectTransform.anchoredPosition = new Vector2(burgerPosition.x, burgerPosition.y + layer * 20f);
                 burgerLayers[layer] = image;
             }
-            hitFills = new Transform[4];
-            hitBars = new GameObject[4];
-            shownHits = new int[4];
-            for (int slot = 0; slot < 4; slot++)
-            {
-                shownHits[slot] = -1;
-                if (motors[slot] == null) continue;
-                var body = motors[slot].GetComponent<BoxCollider>();
-                var pose = posePivot != null && slot < posePivot.Length ? posePivot[slot] : null;
-                float top = body != null
-                    ? (pose != null ? body.size.y + hitBarClearance : body.center.y + body.size.y * .5f + hitBarClearance)
-                    : 1.1f;
-                var holder = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                holder.name = "Hit " + slot;
-                Destroy(holder.GetComponent<Collider>());
-                holder.transform.SetParent(pose != null ? pose : motors[slot].transform, false);
-                holder.transform.localPosition = new Vector3(0f, top, 0f);
-                holder.transform.localRotation = Quaternion.identity;
-                holder.transform.localScale = new Vector3(0.5f, 0.05f, 0.02f);
-                holder.GetComponent<Renderer>().sharedMaterial = BarMaterial(new Color(.07f, .08f, .09f, 1f));
-                var fill = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                fill.name = "Fill";
-                Destroy(fill.GetComponent<Collider>());
-                fill.transform.SetParent(holder.transform, false);
-                fill.transform.localRotation = Quaternion.identity;
-                fill.transform.localScale = new Vector3(0f, 0.7f, 2.4f);
-                fill.transform.localPosition = new Vector3(-0.5f, 0f, 0f);
-                fill.GetComponent<Renderer>().sharedMaterial = BarMaterial(Colors[slot]);
-                hitBars[slot] = holder;
-                hitFills[slot] = fill.transform;
-            }
+            plateProgress = ScoreText(hudRoot, "Plate progress", "", Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 18);
+            plateProgress.alignment = TextAnchor.MiddleLeft;
+            var progressRect = plateProgress.rectTransform;
+            progressRect.anchorMin = progressRect.anchorMax = progressRect.pivot = Vector2.zero;
+            progressRect.anchoredPosition = burgerPosition + Vector2.up * 84f;
+            progressRect.sizeDelta = new Vector2(240f, 28f);
+            actionHint = ScoreText(hudRoot, "Actions", "", Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 16);
+            actionHint.alignment = TextAnchor.MiddleRight;
+            var hintRect = actionHint.rectTransform;
+            hintRect.anchorMin = hintRect.anchorMax = hintRect.pivot = new Vector2(1f,0f);
+            hintRect.anchoredPosition = new Vector2(-14f,34f);
+            hintRect.sizeDelta = new Vector2(410f,28f);
+            BuildHitBars();
             var dash = Image(hudRoot, "Dash", 260f, 18f, new Color(.07f, .08f, .09f, .95f));
             dash.rectTransform.anchorMin = dash.rectTransform.anchorMax = new Vector2(.5f, 0f);
             dash.rectTransform.pivot = new Vector2(.5f, 0f);
@@ -217,7 +295,7 @@ namespace KitchenRumble.Pvp
                     card.texture = scoreSheet;
                     card.uvRect = new Rect(0f, .75f - i * .25f, 1f, .25f);
                 }
-                scoreCounts[i] = ScoreText(panel, "Count " + i, "0", font, 30);
+                scoreCounts[i] = ScoreText(panel, "Count " + i, "0 CREDITS", font, 19);
                 var countRect = scoreCounts[i].rectTransform;
                 countRect.anchorMin = countRect.anchorMax = new Vector2(.5f, 1f);
                 countRect.pivot = new Vector2(.5f, 1f);
@@ -233,7 +311,7 @@ namespace KitchenRumble.Pvp
             for (int i = 0; i < 4 && i < world.players.Length; i++)
             {
                 if (scoreCounts[i] == null || world.players[i] == null) continue;
-                string count = world.players[i].burgers.ToString();
+                string count = world.players[i].burgers + (world.players[i].burgers == 1 ? " CREDIT" : " CREDITS");
                 if (scoreCounts[i].text != count) scoreCounts[i].text = count;
             }
             if (scoreClock == null) return;
@@ -296,13 +374,53 @@ namespace KitchenRumble.Pvp
             return text;
         }
 
-        static Material BarMaterial(Color color)
+        void BuildHitBars()
         {
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) return null;
-            var material = new Material(shader);
-            material.color = color;
-            return material;
+            hitFills = new RectTransform[motors.Length];
+            hitBars = new GameObject[motors.Length];
+            hitBodies = new BoxCollider[motors.Length];
+            shownHits = new int[motors.Length];
+            hitCamera = Camera.main;
+            for (int slot = 0; slot < motors.Length; slot++)
+            {
+                shownHits[slot] = -1;
+                if (motors[slot] == null) continue;
+                hitBodies[slot] = motors[slot].GetComponent<BoxCollider>();
+                var bar = new GameObject("Hit " + slot, typeof(RectTransform), typeof(Canvas));
+                hitBars[slot] = bar;
+                var barCanvas = bar.GetComponent<Canvas>();
+                barCanvas.renderMode = RenderMode.WorldSpace;
+                barCanvas.worldCamera = hitCamera;
+                var rect = (RectTransform)bar.transform;
+                rect.sizeDelta = new Vector2(100f,12f);
+                rect.localScale = Vector3.one * .005f;
+                Image(rect,"Border",100f,12f,new Color(.10f,.10f,.11f));
+                var track = Image(rect,"Track",96f,8f,new Color(.31f,.32f,.34f));
+                var fill = Image(track.rectTransform,"Fill",0,0,Colors[slot]).rectTransform;
+                fill.anchorMin = Vector2.zero;
+                fill.anchorMax = Vector2.up;
+                fill.offsetMin = fill.offsetMax = Vector2.zero;
+                hitFills[slot] = fill;
+            }
+            // Camera orbit finishes after gameplay LateUpdate. Orient the bars for the rendered frame.
+            Canvas.preWillRenderCanvases += FaceHitBars;
+        }
+
+        void FaceHitBars()
+        {
+            if(hitCamera == null)hitCamera = Camera.main;
+            for(int i=0;i<hitBars.Length;i++)
+            {
+                var bar = hitBars[i];
+                if(bar == null)continue;
+                var body = hitBodies[i];
+                bool visible = hitCamera != null && body != null && hudRoot != null && hudRoot.gameObject.activeSelf
+                    && !intro && world != null && world.players[i].respawnAt <= 0 && session.State.running;
+                if(bar.activeSelf != visible)bar.SetActive(visible);
+                if(!visible)continue;
+                Vector3 top = body.transform.TransformPoint(body.center+Vector3.up*(body.size.y*.5f));
+                bar.transform.SetPositionAndRotation(top+Vector3.up*hitBarClearance,hitCamera.transform.rotation);
+            }
         }
 
         static RawImage Image(Transform parent, string name, float width, float height, Color color)
@@ -322,6 +440,7 @@ namespace KitchenRumble.Pvp
             ReleaseResults();
             if (hudRoot != null) Destroy(hudRoot.gameObject);
             if (hitBars == null) return;
+            Canvas.preWillRenderCanvases -= FaceHitBars;
             for (int slot = 0; slot < hitBars.Length; slot++)
                 if (hitBars[slot] != null) Destroy(hitBars[slot]);
         }

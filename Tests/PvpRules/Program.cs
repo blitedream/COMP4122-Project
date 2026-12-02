@@ -30,24 +30,60 @@ class Program
   Check(r.ThrowCarried(0)==1&&r.Players[0].carry<0&&r.Players[1].carriedBy<0&&r.CanAttack(0),"throw the lifted player");
   r.FallOut(2);Check(!r.HasOutstanding(2)&&r.Players[2].held<0,"fall frees held source");
   long turn=10;
+  r.Players[1].plate[(int)Ingredient.Tomato]=true;
   foreach(int source in new[]{0,2,3})
   {
    int attacker=source==0?1:0;
    r.CompleteKnifeTurn(attacker,turn++,new[]{source});
    int food=r.CompleteKnifeTurn(attacker,turn++,new[]{source})[0];
    Check(r.Pickup(3,food),"collect missing ingredient");
-   if(source==0){Check(r.PutOnStation(3,0,20),"bake");Check(r.TakeFromStation(3,0,25),"baked ready");}
-   if(source==2){Check(r.PutOnStation(3,2,30),"torch");Check(r.TakeFromStation(3,2,50),"cheese ready");}
-   if(source==3){Check(r.PutOnStation(3,3,60),"wash");Check(r.TakeFromStation(3,3,80),"tomato ready");}
+   if(source==0)
+   {
+    Check(r.PutOnStation(3,0,20),"bake");
+    Check(r.ReleaseFinishedOven(24.99)==-1,"bun stays inside until baked");
+    Check(r.ReleaseFinishedOven(25)==food && r.Foods[food].cooked && r.Foods[food].location==Location.Ground,"oven ejects the cooked bun at deadline");
+    Check(r.Stations[0].food==-1 && r.ReleaseFinishedOven(25)==-1,"oven empties and cannot eject the same bun twice");
+    Check(r.Pickup(3,food),"any player can collect the ejected bun");
+   }
+   else if(source==2)
+   {
+    Check(r.PutOnStation(3,2,30) && r.Foods[food].location==Location.Torch,"cheese goes to the torch");
+    Check(r.ReleaseFinishedTorch(49.99)<0 && r.ReleaseFinishedTorch(50)==food,"torch finishes at configured time");
+    Check(r.Stations[2].food<0 && r.Foods[food].location==Location.Ground && r.Foods[food].cooked && r.Pickup(3,food),"pick up ejected cooked cheese");
+   }
+   else if(source==3)
+   {
+    Check(!r.PutOnPlate(3,3),"unwashed tomato cannot plate");
+    Check(r.PutOnStation(3,3,60) && r.Foods[food].location==Location.Sink,"tomato goes to the sink");
+    Check(r.ReleaseFinishedSink(79.99)<0 && r.ReleaseFinishedSink(80)==food,"sink finishes at configured time");
+    Check(r.Stations[3].food<0 && r.Foods[food].location==Location.Ground && r.Foods[food].cooked && r.Pickup(3,food),"pick up washed tomato");
+   }
    Check(r.PutOnPlate(3,3),"plate correct ingredient");
   }
   Check(r.Winner<0&&r.Players[3].burgers==1&&r.CanAttack(0),"one burger scores and the round continues");
   foreach(bool layer in r.Players[3].plate)Check(!layer,"finished burger clears the plate");
+  Check(r.Players[1].plate[(int)Ingredient.Tomato]&&r.Players[1].burgers==0,"serving leaves the other plate and score intact");
+  Check(!r.PutOnPlate(3,3)&&r.Players[3].burgers==1,"duplicate serve cannot earn another credit");
   r.FallOut(3);Check(r.Players[3].burgers==1,"fall keeps the burger count");
   r.Tick(10);r.Tick(309.9);Check(!r.MatchOver&&r.Winner<0,"still inside five minutes");
   r.Tick(310);Check(r.MatchOver&&r.Winner==3&&!r.CanAttack(0)&&!r.Pickup(0,999),"most burgers after five minutes");
+  var waste=new MatchRules(new RulesConfig{hitsToDrop=1});waste.Start();
+  int scrap=waste.CompleteKnifeTurn(0,1,new[]{2})[0];
+  Check(waste.Pickup(1,scrap)&&waste.LoseFood(scrap)&&waste.Players[1].held==-1,"bin removes held food");
+  waste.DashContact(0,1,0,5);
+  Check(waste.LiftPlayer(0,1,6)&&waste.BinPlayer(1,6)&&waste.Players[0].carry<0,"bin releases carried opponent");
+  Check(!waste.CanAttack(1)&&waste.CompleteKnifeTurn(0,2,new[]{1}).Count==0,"binned players cannot fight or be harvested");
+  Check(!waste.ReturnFromBin(1,10.99)&&waste.ReturnFromBin(1,11)&&waste.CanAttack(1),"respawn exactly five seconds later");
   var tie=new MatchRules(new RulesConfig{hitsToDrop=2,ovenSeconds=5,panSeconds=3});
   tie.Start();tie.Tick(0);tie.Tick(300);Check(tie.MatchOver&&tie.Winner<0,"equal burgers is a draw");
+  var solo=new MatchRules(new RulesConfig{hitsToDrop=1});
+  solo.Start(new[]{false,false,false,true});
+  Check(solo.CompleteKnifeTurn(3,0,new[]{0,1,2}).Count==3,"practice dummies still supply all three ingredients");
+  solo.Tick(0);solo.Tick(300);Check(solo.Winner==3,"solo tomato is the only ranked player even at zero burgers");
+  var spread=new MatchRules(new RulesConfig());
+  spread.Start(new[]{true,false,false,true});
+  spread.Players[1].burgers=9;spread.Players[3].burgers=2;
+  spread.Tick(0);spread.Tick(300);Check(spread.Winner==3,"ranking uses occupied slots even when they are not adjacent");
   Console.WriteLine("PASS: "+checks+" authoritative PVP rule checks");
  }
 }

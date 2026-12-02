@@ -34,11 +34,12 @@ namespace KitchenRumble.Pvp
         readonly float[] rowAt = new float[4];
         readonly float[] rowY = new float[4];
 
+        readonly int[] resultRoles = new int[4];
         int resultField, resultWinner = -2;
         float resultAt;
         bool resultHooked;
         static Sprite resultPanelSprite;
-        static readonly string[] ResultNames = { "BUN", "STEAK", "CHEESE", "TOMATO" };
+        static readonly string[] ResultNames = { "BUN", "PATTY", "CHEESE", "TOMATO" };
 
         void UpdateResults()
         {
@@ -135,7 +136,9 @@ namespace KitchenRumble.Pvp
         {
             if (world == null || world.players == null) return;
             EnsureWhitePixel();
-            resultField = Mathf.Clamp(session.State.clients.Length + session.State.aiCount, 1, 4);
+            resultField = 0;
+            for (int role = 0; role < resultRoles.Length; role++)
+                if (session.State.IsParticipant(role)) resultRoles[resultField++] = role;
             resultWinner = world.winner;
             resultAt = Time.unscaledTime;
             for (int i = 0; i < 4; i++) { rowRevealed[i] = false; rowAt[i] = 0f; }
@@ -168,7 +171,7 @@ namespace KitchenRumble.Pvp
             Place(kicker.rectTransform, new Vector2(0.5f, 1f), new Vector2(600f, 26f), new Vector2(0f, -28f));
 
             string title = "IT'S A DRAW!";
-            if (resultWinner >= 0) title = resultWinner == local ? "YOU WIN!" : "PLAYER " + (resultWinner + 1) + " WINS!";
+            if (resultWinner >= 0) title = resultWinner == local ? "YOU WIN!" : ResultNames[resultWinner] + " WINS!";
             resultTitle = ResultText(body, "Title", title, 66, Color.white, TextAnchor.MiddleCenter);
             if (resultWinner >= 0 && resultWinner < 4) resultTitle.color = Colors[resultWinner];
             else resultTitle.color = new Color(0.98f, 0.95f, 0.88f);
@@ -188,17 +191,18 @@ namespace KitchenRumble.Pvp
 
             int bestBurgers = 0;
             for (int i = 0; i < resultField; i++)
-                if (world.players[i] != null && world.players[i].burgers > bestBurgers) bestBurgers = world.players[i].burgers;
+                bestBurgers = Mathf.Max(bestBurgers, world.players[resultRoles[i]].burgers);
 
             const float rowStep = 74f;
             const float rowTop = 198f;
             for (int i = 0; i < resultField; i++)
             {
-                PlayerState player = world.players[i];
+                int role = resultRoles[i];
+                PlayerState player = world.players[role];
                 int burgers = player != null ? player.burgers : 0;
                 int rank = 1;
                 for (int j = 0; j < resultField; j++)
-                    if (j != i && world.players[j] != null && world.players[j].burgers > burgers) rank++;
+                    if (world.players[resultRoles[j]].burgers > burgers) rank++;
                 bool lead = burgers == bestBurgers;
 
                 var rowObject = new GameObject("Row " + (i + 1), typeof(RectTransform));
@@ -213,8 +217,8 @@ namespace KitchenRumble.Pvp
 
                 if (lead)
                 {
-                    Panel(rowRect[i], "Lead band", new Color(Colors[i].r, Colors[i].g, Colors[i].b, 0.16f), 780f, 68f);
-                    var accent = Image(rowRect[i], "Lead accent", 5f, 48f, Colors[i]);
+                    Panel(rowRect[i], "Lead band", new Color(Colors[role].r, Colors[role].g, Colors[role].b, 0.16f), 780f, 68f);
+                    var accent = Image(rowRect[i], "Lead accent", 5f, 48f, Colors[role]);
                     Place(accent.rectTransform, new Vector2(0f, 0.5f), new Vector2(5f, 48f), new Vector2(2f, 0f));
                 }
 
@@ -227,19 +231,20 @@ namespace KitchenRumble.Pvp
                 if (scoreSheet != null)
                 {
                     portrait.texture = scoreSheet;
-                    portrait.uvRect = new Rect(0f, 0.75f - i * 0.25f, 1f, 0.25f);
+                    portrait.uvRect = new Rect(0f, 0.75f - role * 0.25f, 1f, 0.25f);
                 }
 
-                var rankLabel = ResultText(rowRect[i], "Rank", rank.ToString(), 26, lead ? Colors[i] : new Color(0.98f, 0.95f, 0.88f, 0.45f), TextAnchor.MiddleLeft);
+                var rankLabel = ResultText(rowRect[i], "Rank", rank.ToString(), 26, lead ? Colors[role] : new Color(0.98f, 0.95f, 0.88f, 0.45f), TextAnchor.MiddleLeft);
                 Place(rankLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(26f, 34f), new Vector2(18f, 0f));
 
-                string label = "PLAYER " + (i + 1);
-                if (i == local) label += " (YOU)";
+                bool bot = session.State.bots[role];
+                int human = System.Array.IndexOf(session.State.roles, role);
+                string label = bot ? "AI OPPONENT" : "PLAYER " + (human + 1);
+                if (role == local) label += " (YOU)";
                 var name = ResultText(rowRect[i], "Name", label, 24, new Color(0.98f, 0.95f, 0.88f), TextAnchor.MiddleLeft);
                 Place(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(240f, 28f), new Vector2(portraitW + 64f, 14f));
 
-                bool bot = session.State.bots != null && i < session.State.bots.Length && session.State.bots[i];
-                var kind = ResultText(rowRect[i], "Kind", ResultNames[i] + (bot ? " - AI" : ""), 15, new Color(0.98f, 0.95f, 0.88f, 0.55f), TextAnchor.MiddleLeft);
+                var kind = ResultText(rowRect[i], "Kind", ResultNames[role], 15, new Color(0.98f, 0.95f, 0.88f, 0.55f), TextAnchor.MiddleLeft);
                 Place(kind.rectTransform, new Vector2(0f, 0.5f), new Vector2(240f, 22f), new Vector2(portraitW + 64f, -16f));
 
                 var barBack = Image(rowRect[i], "Bar", 190f, 10f, new Color(0.98f, 0.95f, 0.88f, 0.16f));
@@ -247,15 +252,15 @@ namespace KitchenRumble.Pvp
                 float ratio = bestBurgers > 0 ? Mathf.Clamp01(burgers / (float)bestBurgers) : 0f;
                 if (ratio > 0f)
                 {
-                    var barFill = Image(barBack.rectTransform, "Fill", 190f * ratio, 10f, lead ? Colors[i] : new Color(0.98f, 0.95f, 0.88f, 0.55f));
+                    var barFill = Image(barBack.rectTransform, "Fill", 190f * ratio, 10f, lead ? Colors[role] : new Color(0.98f, 0.95f, 0.88f, 0.55f));
                     Place(barFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(190f * ratio, 10f), Vector2.zero);
                 }
 
-                var count = ResultText(rowRect[i], "Count", burgers.ToString(), 40, lead ? Colors[i] : new Color(0.98f, 0.95f, 0.88f), TextAnchor.MiddleRight);
+                var count = ResultText(rowRect[i], "Count", burgers.ToString(), 40, lead ? Colors[role] : new Color(0.98f, 0.95f, 0.88f), TextAnchor.MiddleRight);
                 Place(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(84f, 48f), new Vector2(-8f, 0f));
             }
 
-            var hint = ResultText(body, "Hint", "RESTART THE APP FOR A NEW MATCH", 15, new Color(0.98f, 0.95f, 0.88f, 0.6f), TextAnchor.MiddleCenter);
+            var hint = ResultText(body, "Hint", "PRESS ESC FOR SETTINGS AND MAIN MENU", 15, new Color(0.98f, 0.95f, 0.88f, 0.6f), TextAnchor.MiddleCenter);
             Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(720f, 22f), new Vector2(0f, 34f));
 
             // Music credit uses the system font because LilitaOne has no em dash or middle dot.
