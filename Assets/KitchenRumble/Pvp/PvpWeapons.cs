@@ -34,12 +34,15 @@ namespace KitchenRumble.Pvp
                 return false;
             }
 
-            public void Equip(int weapon)
+            public void Equip(int weapon, bool lag)
             {
                 if (weapon == 0 || models[weapon] != null) return;
                 var model = PvpWeaponCatalog.CreateModel(weapon, pivot.transform);
                 if (model == null) return;
-                model.transform.localRotation = weapon == 1 ? spatulaRotation : bladeRotation;
+                var rotation = weapon == 1 ? spatulaRotation : bladeRotation;
+                // The kitchen knives spin at 0.10s and 0.12s per turn. Keep that small lead on these blades.
+                if (lag && weapon >= 2) rotation = Quaternion.AngleAxis(28f, Vector3.right) * rotation;
+                model.transform.localRotation = rotation;
                 model.transform.localScale = gripScale;
                 models[weapon] = model;
             }
@@ -127,9 +130,10 @@ namespace KitchenRumble.Pvp
         {
             if (!PvpWeaponCatalog.IsValid(weapon) || equippedWeapons[slot] == weapon || weaponMounts[slot] == null) return;
             equippedWeapons[slot] = weapon;
-            foreach (var mount in weaponMounts[slot])
+            for (int hand = 0; hand < weaponMounts[slot].Length; hand++)
             {
-                mount.Equip(weapon);
+                var mount = weaponMounts[slot][hand];
+                mount.Equip(weapon, hand > 0);
                 mount.Show(weapon, true);
             }
             if (net.IsServer) feedback[slot] = PvpWeaponCatalog.Name(weapon) + " equipped";

@@ -18,7 +18,7 @@ namespace KitchenRumble.Pvp
         readonly Transform[] whole = new Transform[2], cut = new Transform[2];
         readonly Transform[] bowlServing = new Transform[2];
         readonly bool[] chopped = new bool[2];
-        bool inputEnabled, showKnifeDemo;
+        bool inputEnabled;
         bool showingDish;
         float revealElapsed;
         Vector3 revealFrom;
@@ -154,6 +154,16 @@ namespace KitchenRumble.Pvp
             motor.enabled=enabled;
         }
 
+        public void SetBladeInput(bool playerReady, bool coachAttack)
+        {
+            if (motor != null)
+                foreach (var knife in motor.GetComponentsInChildren<SideKnife>(true))
+                    if (!knife.NetworkDriven) knife.CanAttack = playerReady;
+            if (Coach != null)
+                foreach (var knife in Coach.GetComponentsInChildren<SideKnife>(true))
+                    knife.NetworkAttack = coachAttack;
+        }
+
         internal void ResetFood()
         {
             ClearLoose();
@@ -231,8 +241,6 @@ namespace KitchenRumble.Pvp
             UpdateBoardPresentation(slot, location);
             if (location==SaladLocation.Hidden || location==SaladLocation.BoardWhole) chopped[slot]=false;
             if (location==SaladLocation.BoardCut || location==SaladLocation.Bowl) chopped[slot]=true;
-            if (location==SaladLocation.BoardWhole) showKnifeDemo=true;
-            else if(location!=SaladLocation.Hidden || ingredient==SaladIngredient.Lettuce) showKnifeDemo=false;
             bowlServing[slot].gameObject.SetActive(location==SaladLocation.Bowl);
             whole[slot].gameObject.SetActive(location!=SaladLocation.Bowl && !chopped[slot]);
             cut[slot].gameObject.SetActive(location!=SaladLocation.Bowl && chopped[slot]);

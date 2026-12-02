@@ -167,7 +167,7 @@ namespace KitchenRumble.Pvp
                 if (burgerLit[i] != lit)
                 {
                     burgerLit[i] = lit;
-                    burgerLayers[i].uvRect = layer.AtlasRect(i, lit);
+                    burgerLayers[i].texture = layer.Texture(lit);
                     layerPulseUntil[i] = lit ? now + LayerPulseSeconds : 0f;
                 }
                 float remaining = Mathf.Clamp01((layerPulseUntil[i] - now) / LayerPulseSeconds);
@@ -178,7 +178,6 @@ namespace KitchenRumble.Pvp
 
         void BuildBurgerProgress()
         {
-            var atlas = Resources.Load<Texture2D>("PlateLayers");
             var layers = KitchenUi.PlateLayers;
             burgerLayers = new RawImage[layers.Length];
             burgerLit = new bool[layers.Length];
@@ -188,15 +187,15 @@ namespace KitchenRumble.Pvp
             for (int i = layers.Length - 1; i >= 0; i--)
             {
                 var layer = layers[i];
-                float height = layer.height * burgerWidth / KitchenUi.LayerWidth;
+                var icon = layer.Texture(false);
+                float height = icon != null ? burgerWidth * icon.height / icon.width : 18f;
                 var image = Image(hudRoot, layer.name, burgerWidth, height, Color.white);
                 var rect = image.rectTransform;
                 rect.anchorMin = rect.anchorMax = Vector2.zero;
                 rect.anchoredPosition = new Vector2(burgerPosition.x + burgerWidth / 2f, y + height / 2f);
-                image.texture = atlas;
-                image.uvRect = layer.AtlasRect(i, false);
+                if (icon != null) image.texture = icon;
                 burgerLayers[i] = image;
-                y += height + 2.5f;
+                y += height;
             }
             var font = Resources.Load<Font>("LilitaOne-Regular") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             plateProgress = ScoreText(hudRoot, "Plate progress", "", font, 19);

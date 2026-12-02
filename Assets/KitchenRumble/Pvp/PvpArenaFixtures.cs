@@ -15,24 +15,24 @@ namespace KitchenRumble.Pvp
             SetRoofVisible(true);
             var placed = FindNamed("TrashCan");
             var original=bins[0];
-            if (placed != null && MeshBounds(placed.gameObject, out var box))
-            {
-                original.model=placed;
-                original.home=new Vector3(box.center.x,box.min.y,box.center.z);
-                original.homeMouth=new Bounds(box.center+Vector3.up*(box.size.y*.08f),
-                    Vector3.Scale(box.size,new Vector3(.62f,.72f,.62f)));
-                if(placed.GetComponentInChildren<Collider>()==null) AddTrashShell(placed,box);
-            }
+            if (placed != null && MeshBounds(placed.gameObject, out _))
+                BindPlacedBin(original, placed);
             else BuildFallbackBin(original);
 
-            // Copy the authored prop and its hollow collision shell before attaching either label.
             LocateHazards();
             var stove=bins[1];
-            stove.home=FindStoveBinSite(original);
-            original.modelOrigin=original.model.position;
-            stove.model=Instantiate(original.model,original.model.parent);
-            stove.model.name="Stove TrashCan";
-            SetStoveBinHome(stove.home);
+            var second=FindNamed("TrashCan1");
+            if (second != null && MeshBounds(second.gameObject, out _))
+                BindPlacedBin(stove, second);
+            else
+            {
+                Debug.LogError("[PVP] 场景里没有叫 TrashCan1 的垃圾桶，改在灶台旁生成一个");
+                stove.home=FindStoveBinSite(original);
+                original.modelOrigin=original.model.position;
+                stove.model=Instantiate(original.model,original.model.parent);
+                stove.model.name="Stove TrashCan";
+                SetStoveBinHome(stove.home);
+            }
             foreach(var fixture in bins)
             {
                 fixture.mouth=fixture.homeMouth;
@@ -45,6 +45,16 @@ namespace KitchenRumble.Pvp
             Physics.SyncTransforms();
             if(net.IsServer && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-pvpArenaTest")>=0)
                 StartCoroutine(CheckBinFixture());
+        }
+
+        void BindPlacedBin(ArenaBin fixture, Transform placed)
+        {
+            MeshBounds(placed.gameObject, out var box);
+            fixture.model=placed;
+            fixture.home=new Vector3(box.center.x,box.min.y,box.center.z);
+            fixture.homeMouth=new Bounds(box.center+Vector3.up*(box.size.y*.08f),
+                Vector3.Scale(box.size,new Vector3(.62f,.72f,.62f)));
+            if(placed.GetComponentInChildren<Collider>()==null) AddTrashShell(placed,box);
         }
 
         void BuildFallbackBin(ArenaBin fixture)

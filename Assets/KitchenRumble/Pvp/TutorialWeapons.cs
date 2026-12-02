@@ -50,7 +50,7 @@ namespace KitchenRumble.Pvp
                 if (!PvpWeaponCatalog.IsValid(skin) || Away) return;
                 CancelInspect();
                 Skin = skin;
-                foreach (var mount in mounts) mount.Equip(skin);
+                for (int hand = 0; hand < mounts.Length; hand++) mounts[hand].Equip(skin, hand > 0);
             }
 
             void CancelInspect()

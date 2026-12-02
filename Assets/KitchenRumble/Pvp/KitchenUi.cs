@@ -4,35 +4,34 @@ namespace KitchenRumble.Pvp
 {
     static class KitchenUi
     {
-        // Each atlas row contains the unplated and colored versions of one drawing.
         internal readonly struct PlateLayer
         {
             public readonly Ingredient ingredient;
             public readonly string name;
-            public readonly int height;
+            public readonly string icon;
 
-            public PlateLayer(Ingredient ingredient, string name, int height)
+            public PlateLayer(Ingredient ingredient, string name, string icon)
             {
                 this.ingredient = ingredient;
                 this.name = name;
-                this.height = height;
+                this.icon = icon;
             }
 
-            public Rect AtlasRect(int row, bool lit)
+            public Texture2D Texture(bool lit)
             {
-                const float atlasHeight = 170f;
-                return new Rect(lit ? .5f : 0f, 1f - (34 * row + height) / atlasHeight, .5f, height / atlasHeight);
+                var tex = Resources.Load<Texture2D>("PlateIcons/" + icon + (lit ? "_color" : "_gray"));
+                if (tex == null) Debug.LogError("[PVP] 缺少汉堡图标 " + icon);
+                return tex;
             }
         }
 
-        public const float LayerWidth = 112f;
         public static readonly PlateLayer[] PlateLayers =
         {
-            new PlateLayer(Ingredient.Bun, "Bun crown", 34),
-            new PlateLayer(Ingredient.Tomato, "Tomato slice", 21),
-            new PlateLayer(Ingredient.Cheese, "Folded cheese", 22),
-            new PlateLayer(Ingredient.Patty, "Grilled patty", 23),
-            new PlateLayer(Ingredient.Bun, "Bun heel", 20)
+            new PlateLayer(Ingredient.Bun, "Bun crown", "bun_top"),
+            new PlateLayer(Ingredient.Tomato, "Tomato slice", "tomato"),
+            new PlateLayer(Ingredient.Cheese, "Folded cheese", "cheese"),
+            new PlateLayer(Ingredient.Patty, "Grilled patty", "patty"),
+            new PlateLayer(Ingredient.Bun, "Bun heel", "bun")
         };
     }
 }
