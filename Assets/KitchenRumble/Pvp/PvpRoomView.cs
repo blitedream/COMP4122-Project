@@ -20,6 +20,29 @@ namespace KitchenRumble.Pvp
         PvpAssets roomAssets;
         PvpLoadoutPreview loadoutPreview;
 
+        Coroutine startFlourish;
+
+        void ConfirmStart(bool solo)
+        {
+            if (startFlourish == null)
+                startFlourish = StartCoroutine(StartAfterFlourish(solo));
+        }
+
+        System.Collections.IEnumerator StartAfterFlourish(bool solo)
+        {
+            loadoutPreview?.Celebrate();
+            yield return new WaitForSecondsRealtime(.57f);
+            startFlourish = null;
+            if (leaving || OverlayOpen || State.aborted || State.running) yield break;
+            if (!solo) { StartMatch(); yield break; }
+            if (!soloSetup || manager.IsListening) yield break;
+            preferredRole = soloRole;
+            quickSolo = true;
+            State.aiCount = 3;
+            Connect(true);
+            if (manager.IsListening) soloSetup = false;
+        }
+
         void PrepareRoom()
         {
             if (roomTitle != null) return;
@@ -49,6 +72,7 @@ namespace KitchenRumble.Pvp
 
         bool RoomButton(Rect area, string label, bool primary = false, bool enabled = true, Rect? hitArea = null)
         {
+            enabled &= startFlourish == null;
             Rect hit = hitArea ?? area;
             bool over = enabled && hit.Contains(Event.current.mousePosition);
             // Draw a keycap to match the game's Esc key. Use the same hit box for artwork and text.
@@ -173,14 +197,14 @@ namespace KitchenRumble.Pvp
             {
                 bool ready = State.clients.Length > 0 && State.ready.Length == State.clients.Length && Array.TrueForAll(State.ready,r => r);
                 GUI.Label(new Rect(136,501,465,50),ready ? "Everyone is ready." : "Waiting for players to ready up.",roomSmall);
-                if (RoomButton(new Rect(RoomWidth-228,500,202,52),"Start match",true,ready)) StartMatch();
+                if (RoomButton(new Rect(RoomWidth-228,500,202,52),"Start match",true,ready)) ConfirmStart(false);
             }
             else
             {
                 bool ready = ownIndex >= 0 && State.ready[ownIndex];
                 GUI.Label(new Rect(136,501,465,50),ready ? "Waiting for the host to start." : "Ready up when you have your seat.",roomSmall);
                 if (RoomButton(new Rect(RoomWidth-228,500,202,52),ready ? "Ready" : "Ready up",true,ownIndex>=0 && !ready))
-                { KitchenAudio.PlayUiReady(); SetReady(); }
+                { loadoutPreview?.Celebrate(); KitchenAudio.PlayUiReady(); SetReady(); }
             }
         }
 

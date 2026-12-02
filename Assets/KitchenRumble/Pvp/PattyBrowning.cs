@@ -19,7 +19,7 @@ namespace KitchenRumble.Pvp
                 var original = transform.Find("Food visual");
                 raw = original.gameObject;
                 // The team's two patty meshes share a silhouette but use different palette UVs.
-                var cooked = Instantiate(cookedPrefab, transform, false);
+                var cooked = PvpAssets.InstantiateVisual(cookedPrefab, transform);
                 cooked.name = "Cooked visual";
                 cooked.transform.SetLocalPositionAndRotation(original.localPosition, original.localRotation);
                 cooked.transform.localScale = original.localScale;

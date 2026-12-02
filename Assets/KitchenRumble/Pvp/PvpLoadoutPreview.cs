@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.UI;
 
 namespace KitchenRumble.Pvp
 {
@@ -9,23 +10,64 @@ namespace KitchenRumble.Pvp
     {
         static readonly string[] Names = { "bun", "steak", "cheese", "tomato" };
         const int Layer = 8;
-        int shownRole = -1, shownWeapon = -1;
-        int requestedRole = -1, requestedWeapon;
+        int shownRole = -1, shownWeapon = -1, requestedRole = -1, requestedWeapon;
+        int lastRequestFrame = -5;
+        float lastRendered, celebrateAt = -10;
+        GameObject stage;
+        Transform pose, grip;
+        Vector3 gripHome;
+        Camera previewCamera;
+        Text expression;
+        FoodFace faceStyle;
         RenderTexture portrait;
 
         public Texture Show(int role, int weapon)
         {
-            requestedRole=role;
-            requestedWeapon=weapon;
+            requestedRole=role; requestedWeapon=weapon;
+            lastRequestFrame=Time.frameCount;
             return portrait;
         }
 
+        public void Celebrate() => celebrateAt = Time.unscaledTime;
+
         void LateUpdate()
         {
-            int role = requestedRole;
-            int weapon = requestedWeapon;
-            requestedRole = -1;
-            if (role<0 || (role==shownRole && weapon==shownWeapon)) return;
+            if (Time.frameCount - lastRequestFrame > 2 || requestedRole < 0)
+            {
+                if (stage != null) ReleaseStage();
+                return;
+            }
+            bool changed = requestedRole != shownRole || requestedWeapon != shownWeapon;
+            if (changed || stage == null)
+            {
+                bool switching = stage != null;
+                ReleaseStage();
+                BuildStage(requestedRole,requestedWeapon);
+                if (stage == null) return;
+                if (switching) Celebrate();
+            }
+
+            float now = Time.unscaledTime;
+            if (!changed && now-lastRendered < 1f/30f) return;
+            lastRendered = now;
+            float t = Mathf.Clamp01((now-celebrateAt)/.64f);
+            float leap = Mathf.Sin(t*Mathf.PI);
+            float beat = Mathf.Sin(now*3.4f);
+            pose.localPosition = Vector3.up * (.018f*beat + .20f*leap);
+            pose.localScale = new Vector3(1f-.014f*beat,1f+.025f*beat,1f);
+            pose.localRotation = Quaternion.Euler(0,Mathf.Sin(now*1.3f)*5f,leap*-7f);
+            var restRotation = Quaternion.Euler(6,-10,42+beat*3);
+            PvpWeaponMotion.Sample(shownWeapon, t, false, out var offset, out var rotation);
+            grip.localPosition = gripHome + restRotation * offset;
+            grip.localRotation = restRotation * rotation;
+            if (expression != null && faceStyle != null)
+                expression.text = t < .78f ? faceStyle.jump : Mathf.Repeat(now+shownRole*.4f,3.2f)<.15f ? faceStyle.blink : faceStyle.idle;
+            Canvas.ForceUpdateCanvases();
+            previewCamera.Render();
+        }
+
+        void BuildStage(int role, int weapon)
+        {
             var cast = GameObject.Find("大厅人物");
             if (cast == null) return;
             Transform source = null;
@@ -42,10 +84,12 @@ namespace KitchenRumble.Pvp
                 portrait.Create();
             }
 
-            var stage = new GameObject("Loadout photo");
+            stage = new GameObject("Loadout photo");
             stage.transform.position = new Vector3(120, 20, 120);
+            pose = new GameObject("Pose").transform;
+            pose.SetParent(stage.transform, false);
             var actorRoot = new GameObject("Chef");
-            actorRoot.transform.SetParent(stage.transform, false);
+            actorRoot.transform.SetParent(pose, false);
             var rotation = Quaternion.Inverse(face.transform.rotation);
             foreach (var original in source.GetComponentsInChildren<MeshRenderer>())
             {
@@ -64,13 +108,17 @@ namespace KitchenRumble.Pvp
             var card = Instantiate(face.gameObject, actorRoot.transform);
             foreach (var child in card.GetComponentsInChildren<Transform>(true)) child.gameObject.layer=Layer;
             SetPose(card.transform, face.transform, source.position, rotation);
+            expression = card.GetComponentInChildren<Text>();
+            faceStyle = source.GetComponentInParent<FoodFace>() ?? source.GetComponentInChildren<FoodFace>();
             float scale = 1.14f / Mathf.Max(.001f, Mathf.Max(bounds.size.x, bounds.size.y));
             actorRoot.transform.localScale = Vector3.one * scale;
             actorRoot.transform.localPosition = -(bounds.center-stage.transform.position)*scale;
 
             var weaponRoot = new GameObject("Grip");
-            weaponRoot.transform.SetParent(stage.transform,false);
+            grip = weaponRoot.transform;
+            grip.SetParent(pose,false);
             weaponRoot.transform.localPosition = new Vector3(bounds.extents.x*scale*.83f,-.16f,-bounds.extents.z*scale*.72f);
+            gripHome = grip.localPosition;
             weaponRoot.transform.localRotation = Quaternion.Euler(6,-10,42);
             var model = PvpWeaponCatalog.CreateModel(weapon, weaponRoot.transform);
             if (model != null)
@@ -83,23 +131,19 @@ namespace KitchenRumble.Pvp
             cam.enabled=false;
             cam.orthographic=true;
             cam.aspect=(float)portrait.width/portrait.height;
-            cam.orthographicSize=Mathf.Max(framing.extents.y,framing.extents.x/cam.aspect)*1.18f;
+            cam.orthographicSize=Mathf.Max(framing.extents.y+.19f, (framing.extents.x+.10f)/cam.aspect)*1.15f;
             cam.nearClipPlane=.05f;
             cam.farClipPlane=12;
             cam.cullingMask=1<<Layer;
             cam.clearFlags=CameraClearFlags.SolidColor;
             cam.backgroundColor=new Color32(241,224,187,255);
             cam.allowHDR=false;
-            cam.transform.position=framing.center+Vector3.back*5f;
+            cam.transform.position=framing.center+Vector3.up*.08f+Vector3.back*5f;
             cam.transform.rotation=Quaternion.identity;
             cam.targetTexture=portrait;
             var worldCanvas=card.GetComponent<Canvas>();
             worldCanvas.worldCamera=cam;
-            Canvas.ForceUpdateCanvases();
-            cam.Render();
-            cam.targetTexture=null;
-            stage.SetActive(false);
-            Destroy(stage);
+            previewCamera=cam;
             shownRole=role;shownWeapon=weapon;
         }
 
@@ -119,8 +163,19 @@ namespace KitchenRumble.Pvp
             return bounds;
         }
 
+        void ReleaseStage()
+        {
+            if (stage == null) return;
+            previewCamera.targetTexture = null;
+            stage.SetActive(false);
+            Destroy(stage);
+            stage = null;
+            shownRole = shownWeapon = -1;
+        }
+
         void OnDestroy()
         {
+            ReleaseStage();
             if (portrait != null) {portrait.Release();Destroy(portrait);}
         }
     }

@@ -85,6 +85,32 @@ class Program
   spread.Start(new[]{true,false,false,true});
   spread.Players[1].burgers=9;spread.Players[3].burgers=2;
   spread.Tick(0);spread.Tick(300);Check(spread.Winner==3,"ranking uses occupied slots even when they are not adjacent");
+  CheckEventSchedule();
   Console.WriteLine("PASS: "+checks+" authoritative PVP rule checks");
+ }
+ static void CheckEventSchedule()
+ {
+  var seen=new System.Collections.Generic.HashSet<KitchenEventKind>();
+  for(int seed=0;seed<6;seed++)
+  {
+   var rules=new MatchRules(new RulesConfig(),new Random(seed));
+   rules.Tick(3);
+   Check(rules.CurrentEvent.kind==KitchenEventKind.None && rules.RoundEnds==0,"no lobby events or clock");
+   rules.Start();rules.Tick(10);rules.Tick(69.999);
+   Check(rules.CurrentEvent.kind==KitchenEventKind.None && rules.RoundEnds==310,"quiet opening minute after control begins");
+   var picked=new System.Collections.Generic.HashSet<KitchenEventKind>();
+   for(int i=1;i<=3;i++)
+   {
+    double start=10+i*60;
+    rules.Tick(start);var e=rules.CurrentEvent;
+    Check(e.ordinal==i && e.endsAt==start+MatchRules.EventDuration && e.kind!=KitchenEventKind.None && picked.Add(e.kind),"one distinct event per scheduled minute");
+    seen.Add(e.kind);
+    rules.Tick(e.endsAt-.01);Check(rules.CurrentEvent.kind==e.kind,"event stable through last countdown second");
+    rules.Tick(e.endsAt);Check(rules.CurrentEvent.kind==KitchenEventKind.None,"event clears exactly at deadline");
+   }
+   rules.Tick(250);rules.Tick(309.999);Check(rules.CurrentEvent.kind==KitchenEventKind.None&&!rules.MatchOver,"quiet final minute");
+   rules.Tick(310);Check(rules.MatchOver&&rules.CurrentEvent.kind==KitchenEventKind.None,"no event at results");
+  }
+  Check(seen.Count==5,"all five kitchen events can be drawn");
  }
 }

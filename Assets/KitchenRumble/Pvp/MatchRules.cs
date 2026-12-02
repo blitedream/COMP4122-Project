@@ -4,6 +4,14 @@ namespace KitchenRumble.Pvp
 {
     public enum Ingredient { Bun, Patty, Cheese, Tomato }
     public enum Location { Ground, Hand, Oven, Pan, Torch, Sink }
+    public enum KitchenEventKind { None, Flood, PanFire, HauntedBin, LowGravity, Ice }
+
+    [Serializable] public struct KitchenEventState
+    {
+        public KitchenEventKind kind;
+        public int ordinal;
+        public double endsAt;
+    }
     [Serializable] public sealed class RulesConfig
     {
         public int hitsToDrop = 50;
@@ -55,18 +63,32 @@ namespace KitchenRumble.Pvp
         readonly bool[] competitors = { true, true, true, true };
         int nextFood;
         public const double RoundSeconds = 300;
+        public const int EventDuration = 20;
+        const int EventCount = 3;
+        readonly KitchenEventKind[] eventPool = { KitchenEventKind.Flood, KitchenEventKind.PanFire,
+            KitchenEventKind.HauntedBin, KitchenEventKind.LowGravity, KitchenEventKind.Ice };
+        public KitchenEventState CurrentEvent { get; private set; }
         public int Winner { get; private set; } = -1;
         public bool MatchOver { get; private set; }
         public bool Started { get; private set; }
         public double RoundEnds => double.IsNaN(clockStart) ? 0 : clockStart + RoundSeconds;
         double clockStart = double.NaN;
-        public MatchRules(RulesConfig settings)
+        public MatchRules(RulesConfig settings, Random eventRandom = null)
         {
             if (settings == null || settings.hitsToDrop < 1 || settings.ovenSeconds < 0 || settings.panSeconds < 0 || settings.torchSeconds < 0 || settings.sinkSeconds < 0 || float.IsNaN(settings.ovenSeconds) || float.IsNaN(settings.panSeconds) || float.IsNaN(settings.torchSeconds) || float.IsNaN(settings.sinkSeconds) || float.IsInfinity(settings.ovenSeconds) || float.IsInfinity(settings.panSeconds) || float.IsInfinity(settings.torchSeconds) || float.IsInfinity(settings.sinkSeconds)) throw new ArgumentException("Invalid rule configuration");
             float torch = settings.torchSeconds > 0f ? settings.torchSeconds : 20f;
             float sink = settings.sinkSeconds > 0f ? settings.sinkSeconds : 20f;
             config = new RulesConfig { hitsToDrop = settings.hitsToDrop, ovenSeconds = settings.ovenSeconds, panSeconds = settings.panSeconds, torchSeconds = torch, sinkSeconds = sink };
             for (int i = 0; i < 4; i++) Players[i] = new PlayerState { id = i, ingredient = (Ingredient)i };
+            // Only the host draws the three slots. Seats, frame rate and network retries never reroll them.
+            var random = eventRandom ?? new Random(Guid.NewGuid().GetHashCode());
+            for (int i = 0; i < EventCount; i++)
+            {
+                int pick = random.Next(i, eventPool.Length);
+                var selected = eventPool[pick];
+                eventPool[pick] = eventPool[i];
+                eventPool[i] = selected;
+            }
         }
         bool Active(int player) => Started && !MatchOver && player >= 0 && player < 4 && Players[player].respawnAt == 0;
         public void Start(bool[] participants = null)
@@ -84,7 +106,17 @@ namespace KitchenRumble.Pvp
         {
             if (!Started || MatchOver || double.IsNaN(now) || double.IsInfinity(now)) return;
             if (double.IsNaN(clockStart)) clockStart = now;
+            CurrentEvent = EventAt(now);
             if (now >= clockStart + RoundSeconds) Finish();
+        }
+        KitchenEventState EventAt(double now)
+        {
+            double elapsed = now - clockStart;
+            if (elapsed < 60 || elapsed >= 60 * (EventCount + 1)) return default;
+            int ordinal = (int)(elapsed / 60);
+            double endsAt = clockStart + ordinal * 60 + EventDuration;
+            if (now >= endsAt) return default;
+            return new KitchenEventState { kind = eventPool[ordinal - 1], ordinal = ordinal, endsAt = endsAt };
         }
         void Finish()
         {

@@ -12,11 +12,24 @@ public sealed partial class PvpGame {
  readonly RaycastHit[] botProbeHits = new RaycastHit[24];
  readonly Collider[] botClearance = new Collider[24];
  readonly Vector3[] botApproach = new Vector3[4];
- const float GridStep=.55f;const int GridWidth=32,GridHeight=32;
+ const float GridStep=.55f;
+ int GridWidth=32,GridHeight=32;
+ Vector2 gridOrigin=new Vector2(-8.5f,-20f);
  bool[] botWalkable;float[] navHeights;
- Vector3 GridPoint(int id)=>new Vector3(-8.5f+(id%GridWidth)*GridStep,navHeights[id],-20+(id/GridWidth)*GridStep);
+ Vector3 GridPoint(int id)=>new Vector3(gridOrigin.x+(id%GridWidth)*GridStep,navHeights[id],gridOrigin.y+(id/GridWidth)*GridStep);
  bool StaticObstacle(Collider c)=>!c.isTrigger&&c.GetComponentInParent<ThirdPersonController>()==null&&c.attachedRigidbody==null;
  void BuildBotGrid(){
+  var kitchen=GameObject.Find("kitchen");
+  if(kitchen!=null){
+   var tiles=kitchen.GetComponentsInChildren<MeshRenderer>().Where(r=>r.name.StartsWith("floor_kitchen",System.StringComparison.Ordinal));
+   Bounds floorBounds=default;
+   foreach(var tile in tiles){if(floorBounds.size==Vector3.zero)floorBounds=tile.bounds;else floorBounds.Encapsulate(tile.bounds);}
+   if(floorBounds.size.x>GridStep && floorBounds.size.z>GridStep){
+    gridOrigin=new Vector2(floorBounds.min.x+GridStep*.5f,floorBounds.min.z+GridStep*.5f);
+    GridWidth=Mathf.CeilToInt(floorBounds.size.x/GridStep);
+    GridHeight=Mathf.CeilToInt(floorBounds.size.z/GridStep);
+   }
+  }
   botWalkable=new bool[GridWidth*GridHeight];
   navHeights=new float[botWalkable.Length];
   float probeTop=tableCenter.y+1.4f;

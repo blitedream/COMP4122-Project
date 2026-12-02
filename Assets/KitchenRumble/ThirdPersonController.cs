@@ -126,6 +126,10 @@ namespace KitchenRumble
         public float LastLandImpact { get; private set; }
         public float LastAirTime { get; private set; }
         public bool IsAirborne => airborne;
+        // Match events supply temporary conditions without overwriting the character's tuning.
+        public bool LowGravity { get; set; }
+        public bool OnIce { get; set; }
+        public Vector3 KitchenCurrent { get; set; }
 
         [Tooltip("形变量。番茄大，肉饼小")]
         public float Deform = 1f;
@@ -366,7 +370,10 @@ namespace KitchenRumble
                 wish = Vector3.zero;
 
             if (!(Locked && launched))
-                planar = Vector3.MoveTowards(planar, wish * moveSpeed, 24f * dt);
+            {
+                float acceleration = OnIce && !airborne ? (wish.sqrMagnitude > .001f ? 4.8f : 1.7f) : 24f;
+                planar = Vector3.MoveTowards(planar, wish * moveSpeed, acceleration * dt);
+            }
 
             bool grounded = TryGetGround(out float groundY);
             bool wantJump = !Locked && !airborne && grounded && jumpCrouch <= 0f && (NetworkDriven ? NetworkJump : keyboard != null && keyboard.spaceKey.wasPressedThisFrame);
@@ -392,15 +399,16 @@ namespace KitchenRumble
                 jumpCrouch = 0f;
             }
 
-            Vector3 velocity = HorizontalVelocity(dt);
+            Vector3 velocity = HorizontalVelocity(dt) + KitchenCurrent;
             if (airborne)
             {
-                hoverVelocity -= gravity * dt;
+                float downwardAcceleration = gravity * (LowGravity ? .43f : 1f);
+                hoverVelocity -= downwardAcceleration * dt;
                 if (airborne && (dropToDash || charging))
                 {
                     if (hoverVelocity > 0f)
                         hoverVelocity = 0f;
-                    hoverVelocity -= gravity * dt;
+                    hoverVelocity -= downwardAcceleration * dt;
                 }
 
                 velocity.y = hoverVelocity;

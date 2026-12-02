@@ -128,7 +128,7 @@ namespace KitchenRumble.Pvp
             actionHint.text = world.over || intro || player.respawnAt>0 ? ""
                 : player.carry>=0 ? "Q   Throw rival     /     E   Use bin"
                 : player.held>=0 ? "E   Use station or plate     /     Q   Throw"
-                : PvpWeaponCatalog.Name(equippedWeapons[local])+"     /     1–4   Switch     /     E   Pick up";
+                : PvpWeaponCatalog.Name(equippedWeapons[local])+"    /    1–4 Switch    /    F Inspect    /    E Pick up";
             if (player.burgers > displayedCredits) creditFlashUntil = Time.unscaledTime + 2.5f;
             displayedCredits = player.burgers;
             int filled = 0;
@@ -211,7 +211,7 @@ namespace KitchenRumble.Pvp
             var hintRect = actionHint.rectTransform;
             hintRect.anchorMin = hintRect.anchorMax = hintRect.pivot = new Vector2(1f,0f);
             hintRect.anchoredPosition = new Vector2(-14f,34f);
-            hintRect.sizeDelta = new Vector2(410f,28f);
+            hintRect.sizeDelta = new Vector2(490f,28f);
             BuildHitBars();
             var dash = Image(hudRoot, "Dash", 260f, 18f, new Color(.07f, .08f, .09f, .95f));
             dash.rectTransform.anchorMin = dash.rectTransform.anchorMax = new Vector2(.5f, 0f);

@@ -9,11 +9,27 @@ namespace KitchenRumble.Pvp
             public SideKnife pivot;
             public Quaternion spatulaRotation, bladeRotation;
             public Vector3 gripScale;
-            public float knifePeriod;
-            public readonly Renderer[][] renderers = new Renderer[PvpWeaponCatalog.Count][];
+            public Renderer[] originalBlade;
             public readonly GameObject[] models = new GameObject[PvpWeaponCatalog.Count];
 
-            public Renderer[] ActiveRenderers(int weapon) => renderers[weapon] ?? System.Array.Empty<Renderer>();
+            // All four skins trace the original blade throughout the same swing, including mid-turn swaps.
+            public bool Touches(Bounds body)
+            {
+                foreach (var part in originalBlade)
+                {
+                    var box = part.localBounds;
+                    var matrix = part.transform.localToWorldMatrix;
+                    Vector3 e = box.extents;
+                    var extent = new Vector3(
+                        Mathf.Abs(matrix.m00)*e.x + Mathf.Abs(matrix.m01)*e.y + Mathf.Abs(matrix.m02)*e.z,
+                        Mathf.Abs(matrix.m10)*e.x + Mathf.Abs(matrix.m11)*e.y + Mathf.Abs(matrix.m12)*e.z,
+                        Mathf.Abs(matrix.m20)*e.x + Mathf.Abs(matrix.m21)*e.y + Mathf.Abs(matrix.m22)*e.z);
+                    var hit = new Bounds(matrix.MultiplyPoint3x4(box.center), 2f * extent);
+                    hit.Expand(.12f);
+                    if (hit.Intersects(body)) return true;
+                }
+                return false;
+            }
 
             public void Equip(int weapon)
             {
@@ -23,13 +39,12 @@ namespace KitchenRumble.Pvp
                 model.transform.localRotation = weapon == 1 ? spatulaRotation : bladeRotation;
                 model.transform.localScale = gripScale;
                 models[weapon] = model;
-                renderers[weapon] = model.GetComponentsInChildren<Renderer>(true);
             }
 
             public void Show(int weapon, bool visible)
             {
                 bool knifeVisible = weapon == 0 && visible;
-                foreach (var renderer in renderers[0])
+                foreach (var renderer in originalBlade)
                     if (renderer.enabled != knifeVisible) renderer.enabled = knifeVisible;
                 for (int id = 1; id < models.Length; id++)
                 {
@@ -57,12 +72,11 @@ namespace KitchenRumble.Pvp
                 var mount = new WeaponMount
                 {
                     pivot = pivot,
-                    knifePeriod = pivot.secondsPerTurn,
+                    originalBlade = pivot.GetComponentsInChildren<Renderer>(true),
                     spatulaRotation = localFromWorld * Quaternion.LookRotation(actor.up, actor.right),
                     bladeRotation = localFromWorld * Quaternion.LookRotation(-actor.right, actor.up),
                     gripScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z)
                 };
-                mount.renderers[0] = pivot.GetComponentsInChildren<Renderer>(true);
                 mounts[i] = mount;
             }
 
@@ -81,12 +95,10 @@ namespace KitchenRumble.Pvp
         {
             if (!PvpWeaponCatalog.IsValid(weapon) || equippedWeapons[slot] == weapon || weaponMounts[slot] == null) return;
             equippedWeapons[slot] = weapon;
-            contacts[slot].Clear();
             foreach (var mount in weaponMounts[slot])
             {
                 mount.Equip(weapon);
                 mount.Show(weapon, true);
-                mount.pivot.secondsPerTurn = weapon == 1 ? Mathf.Max(.32f, mount.knifePeriod * 1.6f) : mount.knifePeriod;
             }
             if (net.IsServer) feedback[slot] = PvpWeaponCatalog.Name(weapon) + " equipped";
         }

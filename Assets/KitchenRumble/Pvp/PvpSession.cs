@@ -276,6 +276,7 @@ namespace KitchenRumble.Pvp
             if (leaving || backKeyHeld || backFrame == Time.frameCount) return;
             backKeyHeld = true;
             backFrame = Time.frameCount;
+            if (startFlourish != null) { StopCoroutine(startFlourish); startFlourish=null; }
             if (OverlayOpen) { CloseOverlay(); return; }
             if (lobbyView != null && lobbyView.CreditsVisible) { lobbyView.CloseCredits(); return; }
             if (creditsOpen) { creditsOpen = false; return; }
@@ -326,7 +327,7 @@ namespace KitchenRumble.Pvp
             {
                 var tile=new Rect(26+role%2*256,138+role/2*111,244,100);
                 bool selected=role==soloRole;
-                if(GUI.Button(tile,GUIContent.none,GUIStyle.none)) {soloRole=role;KitchenAudio.PlayUiClick();}
+                if(GUI.Button(tile,GUIContent.none,GUIStyle.none) && startFlourish == null) {soloRole=role;loadoutPreview?.Celebrate();KitchenAudio.PlayUiClick();}
                 PaperBox(tile,selected?RoomMint:RoomPaper,selected?3:2);
                 var icon=new Rect(tile.x+4,tile.y+4,90,tile.height-8);
                 Fill(icon,SeatColors[role]);
@@ -336,14 +337,7 @@ namespace KitchenRumble.Pvp
             DrawLoadout(soloRole,new Rect(568,85,306,282));
             Fill(new Rect(26,404,RoomWidth-52,2),RoomInk);
             GUI.Label(new Rect(26,420,570,43),connectionError??"Solo against three AI opponents",roomSmall);
-            if(RoomButton(new Rect(RoomWidth-228,418,202,48),"Start match",true))
-            {
-                preferredRole=soloRole;
-                quickSolo=true;
-                State.aiCount=3;
-                Connect(true);
-                if(manager.IsListening)soloSetup=false;
-            }
+            if(RoomButton(new Rect(RoomWidth-228,418,202,48),"Start match",true)) ConfirmStart(true);
             GUI.EndGroup();
         }
         public void OpenRoom(bool host) { quickSolo=false; State.aiCount=0; if(host)Connect(true);else {joinForm=true;focusAddress=true;} }

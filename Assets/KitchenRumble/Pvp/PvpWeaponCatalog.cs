@@ -23,7 +23,7 @@ namespace KitchenRumble.Pvp
             }
             var grip = new GameObject(Name(id));
             grip.transform.SetParent(parent, false);
-            var model = Object.Instantiate(source, grip.transform, false);
+            var model = PvpAssets.InstantiateVisual(source, grip.transform);
             if (id == 0)
             {
                 model.transform.localRotation = Quaternion.AngleAxis(-90f, Vector3.forward) * model.transform.localRotation;
