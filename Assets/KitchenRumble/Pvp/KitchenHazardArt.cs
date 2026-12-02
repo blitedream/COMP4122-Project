@@ -10,11 +10,11 @@ namespace KitchenRumble.Pvp
         readonly Dictionary<Sprite,Material> sprites = new Dictionary<Sprite,Material>();
         readonly List<GameObject> frostShells = new List<GameObject>();
         Material surface;
-        Transform movingPan, flameRoot, eyes;
+        Transform movingPan, flameRoot;
         Mesh floorMesh;
 
         public void Build(KitchenEventKind kind, Bounds floor, Vector3 edge, Vector3 puddle, float radius,
-            Transform pan, Vector3 panFallback, Bounds bin, Transform fridge, ThirdPersonController[] motors)
+            Transform pan, Vector3 panFallback, Transform fridge, ThirdPersonController[] motors)
         {
             switch (kind)
             {
@@ -42,26 +42,9 @@ namespace KitchenRumble.Pvp
                     AddFire("Golden core",Sprite.Flame,new Color(1,1,.56f),new Color(1,.66f,.04f),.45f,.39f,.61f,28,.38f,1.35f);
                     AddFire("Rising cinders",Sprite.Spark,new Color(1,.85f,.2f),new Color(1,.30f,.035f),1.35f,.06f,.12f,10,.55f,1.8f);
                     break;
-                case KitchenEventKind.HauntedBin:
-                    Vector3 mouth = new Vector3(bin.center.x,bin.max.y+.12f,bin.center.z);
-                    var wisps = Particles("Spirits circling the bin",mouth,Sprite.Flame,new Color(.41f,.12f,.76f),new Color(.90f,.41f,1),
-                        1.5f,.32f,.56f,17,.68f,Vector3.up*.37f);
-                    var spiral = wisps.velocityOverLifetime;
-                    spiral.orbitalY = 1.4f;
-                    eyes = Child("Possessed bin eyes",mouth+Vector3.up*.18f);
-                    for (int side=-1;side<=1;side+=2)
-                    {
-                        var eye=Particles("Glowing eye",eyes.position,Sprite.Spark,new Color(1,.93f,.48f),new Color(1,.85f,.20f),
-                            .40f,.21f,.23f,9,0,Vector3.zero);
-                        eye.transform.SetParent(eyes,false);
-                        eye.transform.localPosition=new Vector3(side*.17f,0,.16f);
-                        var main=eye.main;
-                        main.simulationSpace=ParticleSystemSimulationSpace.Local;
-                        main.startRotation=side*.35f;
-                    }
-                    break;
                 case KitchenEventKind.Ice:
                     FloorCoat(floor,false,Vector3.zero,0,Vector3.zero);
+                    ColdRoomAir(floor);
                     if (fridge != null)
                     {
                         Bounds box = new Bounds(fridge.position,Vector3.zero);
@@ -100,6 +83,26 @@ namespace KitchenRumble.Pvp
             }
             foreach(var system in GetComponentsInChildren<ParticleSystem>()) system.Play(false);
             foreach(var item in frostShells) if(item.TryGetComponent<ParticleSystem>(out var system)) system.Play(false);
+        }
+
+        public void SetFloodRadius(Vector3 center, float radius)
+        {
+            if (surface != null) surface.SetVector("_Origin",new Vector4(center.x,center.y,center.z,radius));
+        }
+
+        void ColdRoomAir(Bounds floor)
+        {
+            var center = new Vector3(floor.center.x, floor.max.y + 2.6f, floor.center.z);
+            var fog = Particles("Cold room drifting mist", center, Sprite.Mist, new Color(.78f,.90f,.97f,.24f),
+                new Color(.83f,.96f,1,.08f), 3f, .45f, 1.2f, 26, .1f, new Vector3(.24f,-.11f,.07f));
+            var crystals = Particles("Cold room ice crystals", center, Sprite.Spark, new Color(.79f,.93f,1,.76f),
+                Color.white, 2.8f, .022f, .052f, 39, .1f, new Vector3(.09f,-.31f,.03f));
+            foreach (var system in new[]{fog,crystals})
+            {
+                var shape=system.shape; shape.shapeType=ParticleSystemShapeType.Box; shape.rotation=Vector3.zero;
+                shape.scale=new Vector3(floor.size.x-.35f,4.7f,floor.size.z-.35f);
+                var main=system.main; main.prewarm=true;
+            }
         }
 
         void AddFire(string name,Sprite shape,Color start,Color end,float life,float min,float max,float rate,float radius,float lift)
@@ -171,11 +174,6 @@ namespace KitchenRumble.Pvp
         void LateUpdate()
         {
             if(movingPan!=null && flameRoot!=null) flameRoot.position=movingPan.position+Vector3.up*.26f;
-            if(eyes!=null && Camera.main!=null)
-            {
-                var look=Vector3.ProjectOnPlane(Camera.main.transform.position-eyes.position,Vector3.up);
-                if(look.sqrMagnitude>.001f) eyes.rotation=Quaternion.LookRotation(look);
-            }
         }
 
         void OnDisable() { foreach(var go in frostShells) if(go!=null) go.SetActive(false); }

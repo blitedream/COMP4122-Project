@@ -90,7 +90,7 @@ public sealed partial class PvpGame {
    if(player.respawnAt>0||player.carriedBy>=0||rules.IsStunned(slot,Time.timeAsDouble))continue;
    if(player.held>=0){var held=rules.Foods[player.held];bool raw=!held.cooked;goal=raw?stations[(int)held.ingredient]:plates[slot];actionKind=raw?1:2;actionId=raw?(int)held.ingredient:slot;use=true;}
    else{
-    float best=float.MaxValue;foreach(var f in rules.Foods.Values){if(player.plate[(int)f.ingredient])continue;Vector3 point;
+    float best=float.MaxValue;foreach(var f in rules.Foods.Values){if(f.charred||player.plate[(int)f.ingredient])continue;Vector3 point;
      if(f.location==Location.Ground&&foodPositions.TryGetValue(f.id,out point)){}
      else if(f.station>=0&&Time.timeAsDouble>=f.readyAt)point=stations[f.station];else continue;
      bool needsCooking=!f.cooked&&f.location==Location.Ground;

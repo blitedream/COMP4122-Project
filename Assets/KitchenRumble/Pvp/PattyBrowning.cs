@@ -9,11 +9,11 @@ namespace KitchenRumble.Pvp
         Material finalMaterial;
         GameObject raw;
         MaterialPropertyBlock properties;
-        bool finished;
+        bool finished, shownCharred;
 
-        public void Show(GameObject cookedPrefab, float progress)
+        public void Show(GameObject cookedPrefab, float progress, bool charred = false)
         {
-            if (finished) return;
+            if (finished && (!charred || shownCharred)) return;
             if (browned == null)
             {
                 var original = transform.Find("Food visual");
@@ -25,8 +25,18 @@ namespace KitchenRumble.Pvp
                 cooked.transform.localScale = original.localScale;
                 browned = cooked.GetComponentInChildren<MeshRenderer>();
                 finalMaterial = browned.sharedMaterial;
-                if (progress < 1f) browned.sharedMaterial = Resources.Load<Material>("PattySear");
+                if (progress < 1f || charred) browned.sharedMaterial = Resources.Load<Material>("PattySear");
                 properties = new MaterialPropertyBlock();
+            }
+            if (charred)
+            {
+                if (raw != null) { raw.SetActive(false); Destroy(raw); }
+                browned.sharedMaterial = Resources.Load<Material>("PattySear");
+                properties.SetFloat(Progress, 1f);
+                properties.SetFloat("_Charred", 1f);
+                browned.SetPropertyBlock(properties);
+                finished = shownCharred = true;
+                return;
             }
             if (progress >= 1f)
             {

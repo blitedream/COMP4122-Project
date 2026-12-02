@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 namespace KitchenRumble.Pvp
 {
     // Scene object "sink". Water comes out of the child named 水龙头, and only while a tomato is washing.
-    public sealed class KitchenSink : MonoBehaviour
+    public sealed partial class KitchenSink : MonoBehaviour
     {
         Transform faucet;
         Transform basin;
@@ -24,12 +24,12 @@ namespace KitchenRumble.Pvp
             {
                 float t = Time.time;
                 float bob = Mathf.Sin(t * 1.55f) * 0.055f + Mathf.Sin(t * 0.7f) * 0.028f;
-                if (surface != null) return surface.bounds.center + Vector3.up * (.018f + bob * .45f);
+                if (surface != null) return surface.bounds.center + Vector3.up * (.018f + (Frozen ? 0 : bob * .45f));
                 return BowlPoint + Vector3.up * (hoverHeight + bob);
             }
         }
 
-        public Quaternion TomatoSpin => Quaternion.Euler(0f, Time.time * 110f, 0f);
+        public Quaternion TomatoSpin => Quaternion.Euler(0f, Frozen ? 0f : Time.time * 110f, 0f);
 
         public Vector3 Front
         {
@@ -55,6 +55,7 @@ namespace KitchenRumble.Pvp
 
         public void SetRunning(bool on)
         {
+            on &= !Frozen;
             if (water == null || running == on) return;
             running = on;
             if (surface != null)

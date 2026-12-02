@@ -30,7 +30,7 @@ namespace KitchenRumble.Pvp
     {
         public int id, source, holder = -1, station = -1;
         public Ingredient ingredient;
-        public bool cooked;
+        public bool cooked, charred;
         public Location location;
         public double cookingStartedAt;
         public double readyAt;
@@ -65,6 +65,20 @@ namespace KitchenRumble.Pvp
         public const double RoundSeconds = 300;
         public const int EventDuration = 20;
         const int EventCount = 3;
+        public const int WarningSeconds = 15;
+
+        // The public clock reveals when to warn. The host's draw stays private until the event begins.
+        public static double WarningRemaining(double roundEnds, double now)
+        {
+            if (roundEnds <= 0) return 0;
+            double elapsed = now - (roundEnds - RoundSeconds);
+            for (int i = 1; i <= EventCount; i++)
+            {
+                double left = i * 60 - elapsed;
+                if (left > 0 && left <= WarningSeconds) return left;
+            }
+            return 0;
+        }
         readonly KitchenEventKind[] eventPool = { KitchenEventKind.Flood, KitchenEventKind.PanFire,
             KitchenEventKind.HauntedBin, KitchenEventKind.LowGravity, KitchenEventKind.Ice };
         public KitchenEventState CurrentEvent { get; private set; }
@@ -73,6 +87,7 @@ namespace KitchenRumble.Pvp
         public bool Started { get; private set; }
         public double RoundEnds => double.IsNaN(clockStart) ? 0 : clockStart + RoundSeconds;
         double clockStart = double.NaN;
+        bool iceWashDelayApplied;
         public MatchRules(RulesConfig settings, Random eventRandom = null)
         {
             if (settings == null || settings.hitsToDrop < 1 || settings.ovenSeconds < 0 || settings.panSeconds < 0 || settings.torchSeconds < 0 || settings.sinkSeconds < 0 || float.IsNaN(settings.ovenSeconds) || float.IsNaN(settings.panSeconds) || float.IsNaN(settings.torchSeconds) || float.IsNaN(settings.sinkSeconds) || float.IsInfinity(settings.ovenSeconds) || float.IsInfinity(settings.panSeconds) || float.IsInfinity(settings.torchSeconds) || float.IsInfinity(settings.sinkSeconds)) throw new ArgumentException("Invalid rule configuration");
@@ -106,6 +121,7 @@ namespace KitchenRumble.Pvp
         {
             if (!Started || MatchOver || double.IsNaN(now) || double.IsInfinity(now)) return;
             if (double.IsNaN(clockStart)) clockStart = now;
+            ApplySinkFreeze(now);
             CurrentEvent = EventAt(now);
             if (now >= clockStart + RoundSeconds) Finish();
         }
@@ -198,17 +214,57 @@ namespace KitchenRumble.Pvp
         public bool PutOnStation(int player, int stationId, double now)
         {
             if (!Active(player) || double.IsNaN(now) || double.IsInfinity(now) || !Stations.TryGetValue(stationId, out var station) || station.food >= 0 || !Foods.TryGetValue(Players[player].held, out var f) || f.cooked || f.ingredient != station.accepts) return false;
+            if (f.charred || (station.accepts == Ingredient.Patty && CurrentEvent.kind == KitchenEventKind.PanFire)) return false;
+            if (station.accepts == Ingredient.Tomato && SinkFrozenAt(now)) return false;
             Players[player].held = -1; f.holder = -1; f.station = stationId;
             if (f.ingredient == Ingredient.Bun) { f.location = Location.Oven; f.readyAt = now + config.ovenSeconds; }
             else if (f.ingredient == Ingredient.Patty) { f.location = Location.Pan; f.cookingStartedAt = now; f.readyAt = now + config.panSeconds; }
             else if (f.ingredient == Ingredient.Cheese) { f.location = Location.Torch; f.readyAt = now + config.torchSeconds; }
-            else { f.location = Location.Sink; f.readyAt = now + config.sinkSeconds; }
+            else { f.location = Location.Sink; f.cookingStartedAt = now; f.readyAt = now + config.sinkSeconds; }
             station.food = f.id; return true;
         }
-        public int ReleaseFinishedPan(double now) => ReleaseFinished(now, Ingredient.Patty);
+        public int ReleaseFinishedPan(double now) => CurrentEvent.kind == KitchenEventKind.PanFire ? -1 : ReleaseFinished(now, Ingredient.Patty);
+        public int ScorchPanContents()
+        {
+            if (CurrentEvent.kind != KitchenEventKind.PanFire) return -1;
+            foreach (var station in Stations.Values)
+            {
+                if (station.accepts != Ingredient.Patty || !Foods.TryGetValue(station.food, out var food)) continue;
+                station.food = -1;
+                food.station = -1;
+                food.charred = true;
+                food.cooked = false;
+                food.readyAt = 0;
+                food.location = Location.Ground;
+                return food.id;
+            }
+            return -1;
+        }
         public int ReleaseFinishedOven(double now) => ReleaseFinished(now, Ingredient.Bun);
         public int ReleaseFinishedTorch(double now) => ReleaseFinished(now, Ingredient.Cheese);
-        public int ReleaseFinishedSink(double now) => ReleaseFinished(now, Ingredient.Tomato);
+        bool SinkFrozenAt(double now) => !double.IsNaN(clockStart) && EventAt(now).kind == KitchenEventKind.Ice;
+        void ApplySinkFreeze(double now)
+        {
+            if (iceWashDelayApplied || double.IsNaN(clockStart)) return;
+            // The schedule contains at most one ice event. Only reveal the delay once it starts.
+            for (int i = 0; i < EventCount; i++)
+            {
+                if (eventPool[i] != KitchenEventKind.Ice) continue;
+                double start = clockStart + (i+1)*60;
+                if (now < start) return;
+                iceWashDelayApplied = true;
+                foreach (var station in Stations.Values)
+                    if (station.accepts == Ingredient.Tomato && Foods.TryGetValue(station.food, out var food) &&
+                        food.cookingStartedAt < start && food.readyAt > start) food.readyAt += EventDuration;
+                return;
+            }
+        }
+        public int ReleaseFinishedSink(double now)
+        {
+            if (double.IsNaN(now) || double.IsInfinity(now)) return -1;
+            ApplySinkFreeze(now);
+            return SinkFrozenAt(now) ? -1 : ReleaseFinished(now, Ingredient.Tomato);
+        }
         int ReleaseFinished(double now, Ingredient kind)
         {
             if (!Started || MatchOver || double.IsNaN(now) || double.IsInfinity(now)) return -1;
@@ -228,13 +284,19 @@ namespace KitchenRumble.Pvp
         public bool TakeFromStation(int player, int stationId, double now)
         {
             if (!CanAttack(player) || double.IsNaN(now) || double.IsInfinity(now) || !Stations.TryGetValue(stationId, out var station) || !Foods.TryGetValue(station.food, out var f) || now < f.readyAt) return false;
+            if (station.accepts == Ingredient.Patty && CurrentEvent.kind == KitchenEventKind.PanFire) return false;
+            if (station.accepts == Ingredient.Tomato)
+            {
+                ApplySinkFreeze(now);
+                if (SinkFrozenAt(now) || now < f.readyAt) return false;
+            }
             station.food = -1; f.station = -1; f.cooked = true; f.location = Location.Hand; f.holder = player; Players[player].held = f.id; return true;
         }
         public bool PutOnPlate(int player, int plateOwner)
         {
             if (!Active(player) || player != plateOwner || !Foods.TryGetValue(Players[player].held, out var f)) return false;
             int kind = (int)f.ingredient;
-            if (Players[player].plate[kind] || !f.cooked) return false;
+            if (Players[player].plate[kind] || f.charred || !f.cooked) return false;
             Players[player].plate[kind] = true; Players[player].held = -1; Foods.Remove(f.id);
             bool complete = true; foreach (bool layer in Players[player].plate) complete &= layer;
             if (complete) { Players[player].burgers++; for (int i = 0; i < 4; i++) Players[player].plate[i] = false; }

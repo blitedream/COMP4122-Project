@@ -87,6 +87,8 @@ class Program
   spread.Tick(0);spread.Tick(300);Check(spread.Winner==3,"ranking uses occupied slots even when they are not adjacent");
   CheckEventSchedule();
   CheckThrownWeaponHit();
+  CheckPanFireCooking();
+  CheckFrozenSink();
   Console.WriteLine("PASS: "+checks+" authoritative PVP rule checks");
  }
  static void CheckThrownWeaponHit()
@@ -103,9 +105,60 @@ class Program
   rules.BinPlayer(1,1);
   Check(rules.RegisterWeaponHit(0,1)<0 && rules.Players[1].hits==0,"no thrown hits during respawn");
  }
+ static void CheckFrozenSink()
+ {
+  for(int seed=0;seed<100;seed++)
+  {
+   var rules=new MatchRules(new RulesConfig{hitsToDrop=1,sinkSeconds=20},new Random(seed));
+   rules.Start();rules.Tick(0);rules.AddStation(3,Ingredient.Tomato);rules.AddStation(4,Ingredient.Tomato);
+   int tomato=rules.RegisterWeaponHit(0,3);rules.Pickup(0,tomato);rules.PutOnStation(0,3,52);
+   rules.Tick(60);
+   if(rules.CurrentEvent.kind!=KitchenEventKind.Ice) continue;
+   int second=rules.RegisterWeaponHit(0,3);rules.Pickup(0,second);
+   Check(!rules.PutOnStation(0,4,65)&&rules.Players[0].held==second,"frozen basin refuses a new tomato");
+   rules.Tick(65);rules.Tick(75);
+   Check(rules.Foods[tomato].readyAt==92 && rules.ReleaseFinishedSink(77)<0,"frost pauses washing once");
+   rules.Tick(80);
+   Check(rules.PutOnStation(0,4,80)&&rules.ReleaseFinishedSink(91.99)<0,"thawed sink accepts new food and resumes old wash");
+   Check(rules.ReleaseFinishedSink(92)==tomato&&rules.Foods[tomato].cooked,"washed tomato emerges after remaining time");
+   return;
+  }
+  throw new Exception("No seeded ice event available");
+ }
+ static void CheckPanFireCooking()
+ {
+  MatchRules rules=null;
+  for(int seed=0;seed<100;seed++) {
+   rules=new MatchRules(new RulesConfig{hitsToDrop=1,panSeconds=20},new Random(seed));
+   rules.Start();rules.Tick(0);rules.Tick(60);
+   if(rules.CurrentEvent.kind==KitchenEventKind.PanFire) {
+    rules=new MatchRules(new RulesConfig{hitsToDrop=1,panSeconds=20},new Random(seed));
+    rules.Start();rules.Tick(0);break;
+   }
+  }
+  rules.AddStation(1,Ingredient.Patty);
+  int meat=rules.RegisterWeaponHit(0,1);
+  Check(rules.Pickup(0,meat)&&rules.PutOnStation(0,1,53),"patty enters skillet before eruption");
+  rules.Tick(60);
+  Check(rules.CurrentEvent.kind==KitchenEventKind.PanFire && rules.ScorchPanContents()==meat,"eruption launches the cooking patty");
+  Check(rules.ScorchPanContents()==-1&&rules.Foods[meat].charred&&!rules.Foods[meat].cooked&&rules.Stations[1].food<0,"ejection is single and leaves an unusable patty");
+  int raw=rules.RegisterWeaponHit(0,1);
+  Check(rules.Pickup(0,raw)&&!rules.PutOnStation(0,1,64)&&rules.DropHeld(0)==raw,"hot pan refuses a new patty");
+  rules.Tick(81);
+  Check(rules.Pickup(0,meat)&&!rules.PutOnPlate(0,0)&&!rules.PutOnStation(0,1,81)&&rules.DropHeld(0)==meat,"charred patty persists and cannot be served or recooked");
+  Check(rules.Pickup(0,raw)&&rules.PutOnStation(0,1,81),"skillet resumes normal service");
+ }
  static void CheckEventSchedule()
  {
   var seen=new System.Collections.Generic.HashSet<KitchenEventKind>();
+  Check(MatchRules.WarningRemaining(0,0)==0,"no warning before the host starts the clock");
+  foreach (int start in new[]{60,120,180})
+  {
+   Check(MatchRules.WarningRemaining(300,start-15.001)==0,"quiet before the warning");
+   Check(MatchRules.WarningRemaining(300,start-15)==15 && MatchRules.WarningRemaining(300,start-.5)==.5,"15-second warning follows the match clock");
+   Check(MatchRules.WarningRemaining(300,start)==0,"warning ends as the event begins");
+  }
+  Check(MatchRules.WarningRemaining(300,225)==0 && MatchRules.WarningRemaining(300,285)==0,"no warning for an unscheduled event");
   for(int seed=0;seed<6;seed++)
   {
    var rules=new MatchRules(new RulesConfig(),new Random(seed));

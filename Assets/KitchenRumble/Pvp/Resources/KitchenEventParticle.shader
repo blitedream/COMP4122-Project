@@ -27,6 +27,7 @@ Shader "KitchenRumble/Event Particle"
                 }
                 if (_Shape==2) edge=abs(p.x)*1.45+abs(p.y);
                 if (_Shape==3) edge=abs(length(p)-.7)*5.2;
+                if (_Shape==4) edge=length(float2(p.x*1.2,p.y));
                 float alpha=1-smoothstep(_Shape==0?.15:.7,1,edge);
                 clip(alpha-.004); return half4(i.tint.rgb,alpha*i.tint.a);
             }

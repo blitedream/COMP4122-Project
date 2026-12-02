@@ -18,6 +18,7 @@ namespace KitchenRumble.Pvp
             var placed = FindNamed("TrashCan");
             if (placed != null && MeshBounds(placed.gameObject, out var box))
             {
+                binModel = placed;
                 binBase = new Vector3(box.center.x, box.min.y, box.center.z);
                 binMouth = new Bounds(box.center + Vector3.up * (box.size.y * .08f),
                     Vector3.Scale(box.size, new Vector3(.62f, .72f, .62f)));
@@ -27,6 +28,11 @@ namespace KitchenRumble.Pvp
             var marker = new GameObject("Bin interaction").transform;
             marker.position = new Vector3(binBase.x, binMouth.max.y + .65f, binBase.z);
             Label(marker, "BIN  [E / Q]", Vector3.zero, .17f, Color.white);
+            binMarker = marker;
+            binHomeBase = binBase;
+            binHomeMouth = binMouth;
+            binHomeModel = binModel.position;
+            binHomeMarker = marker.position;
             if(net.IsServer && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-pvpArenaTest")>=0)
                 StartCoroutine(CheckBinFixture());
         }
@@ -37,6 +43,7 @@ namespace KitchenRumble.Pvp
             binMouth = new Bounds(binBase + Vector3.up * (BinHeight * .5f),
                 new Vector3(.82f, BinHeight + .12f, .82f));
             var bin = new GameObject("Green wheelie bin").transform;
+            binModel = bin;
             bin.position = binBase;
             var body=Resources.Load<Material>("WheelieBin/MouldedGreen");
             var lip=Resources.Load<Material>("WheelieBin/RaisedEdges");
@@ -190,6 +197,11 @@ namespace KitchenRumble.Pvp
         bool SendToBin(int target)
         {
             if(!session.Rules.BinPlayer(target,Time.timeAsDouble))return false;
+            if (roamingBin.active)
+            {
+                roamingBin.meals++;
+                roamingBin.swallowedAt = Time.timeAsDouble;
+            }
             motors[target].Respawn(binMouth.center);
             motors[target].Halt();
             motors[target].Locked=true;contacts[target].Clear();
@@ -214,6 +226,8 @@ namespace KitchenRumble.Pvp
                 return true;
             }
             if (player.carriedBy >= 0) return false;
+            // The roaming bin moves the victim through a visible scoop and toss before disposal.
+            if (roamingBin.active) return IsBinGrabbed(slot);
             var motor = motors[slot];
             var body = motor.GetComponent<BoxCollider>();
             if (InBin(motor.transform.position) || (motor.Thrown && body.enabled && binMouth.Intersects(body.bounds)))

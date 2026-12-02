@@ -216,7 +216,7 @@ namespace KitchenRumble.Pvp
             Row(308,"LMB  /  1–4  /  F","Hold LMB to swing. 1–4 switch. F throws your weapon.");
             Row(351,"E","Pick up food, lift rivals, cook, or add to your plate.");
             Row(394,"Q","Throw food or rivals. A binned rival returns after 5s.");
-            Row(437,"Esc","Open settings or return to play.");
+            Row(437,"H  /  Esc","Tap H 10 times to put out fire. Esc opens settings.");
             GUI.Label(new Rect(38,489,790,52),"Choose your ingredient character before the round.",overlayCaption);
         }
 

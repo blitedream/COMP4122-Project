@@ -4,15 +4,14 @@ namespace KitchenRumble.Pvp
 {
     public sealed partial class PvpGame
     {
-        const float FloodRadius = 3.9f;
-        const float FireRadius = 3.0f;
+        const float FloodSpreadSeconds = 5f;
+        float floodExtent;
         const float BinRadius = 3.8f;
         KitchenEventKind activeHazard;
         Bounds kitchenFloor;
         Vector3 spillEdge, spillCenter, spillDirection;
         Transform eventFridge;
         KitchenHazardArt hazardArt;
-        readonly float[] nextPanDrop = new float[4];
 
         void LocateHazards()
         {
@@ -38,6 +37,9 @@ namespace KitchenRumble.Pvp
             if (sink != null) spillEdge.y = Mathf.Min(sink.Box.max.y, sink.BasinPoint.y + .25f);
             spillCenter = spillEdge + spillDirection * 1.45f;
             spillCenter.y = kitchenFloor.max.y + .025f;
+            var farthest = new Vector2(Mathf.Abs(spillCenter.x-kitchenFloor.center.x)+kitchenFloor.extents.x,
+                Mathf.Abs(spillCenter.z-kitchenFloor.center.z)+kitchenFloor.extents.z);
+            floodExtent = farthest.magnitude + .25f;
         }
 
         void ApplyKitchenHazards(KitchenEventKind kind)
@@ -49,20 +51,22 @@ namespace KitchenRumble.Pvp
                 {
                     LocateHazards();
                     activeHazard = kind;
-                    if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+                    if (kind != KitchenEventKind.HauntedBin && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
                     {
                         var root = new GameObject(kind + " kitchen effects");
                         // KitchenAudio positions the session's transform at sound sources. Static
                         // effects belong to the scene; only explicit followers move with a prop.
                         hazardArt = root.AddComponent<KitchenHazardArt>();
-                        hazardArt.Build(kind, kitchenFloor, spillEdge, spillCenter, FloodRadius,
-                            fryingPan, stationSpots[1], binMouth, eventFridge, motors);
+                        hazardArt.Build(kind, kitchenFloor, spillEdge, spillCenter, .35f,
+                            fryingPan, stationSpots[1], eventFridge, motors);
                     }
                 }
             }
             if (activeHazard == KitchenEventKind.None) return;
+            float floodRadius = Mathf.Lerp(.35f, floodExtent, Mathf.Clamp01((float)KitchenEventAge / FloodSpreadSeconds));
+            if (kind == KitchenEventKind.Flood && hazardArt != null) hazardArt.SetFloodRadius(spillCenter, floodRadius);
+            if (sink != null) sink.SetFrozen(kind == KitchenEventKind.Ice);
 
-            Vector3 pan = fryingPan != null ? fryingPan.position : stationSpots[1];
             for (int i = 0; i < motors.Length; i++)
             {
                 var motor = motors[i];
@@ -82,28 +86,9 @@ namespace KitchenRumble.Pvp
                 if (kind == KitchenEventKind.Flood && atFloor)
                 {
                     float distance = Vector3.ProjectOnPlane(p - spillCenter, Vector3.up).magnitude;
-                    current = spillDirection * (2.1f * Mathf.Clamp01((FloodRadius - distance) / .85f));
-                }
-                else if (kind == KitchenEventKind.HauntedBin && Mathf.Abs(p.y-binMouth.center.y) < 2.2f)
-                {
-                    Vector3 pull = Vector3.ProjectOnPlane(binMouth.center - p, Vector3.up);
-                    current = pull.normalized * (2.5f * Mathf.Clamp01(1f - pull.magnitude / BinRadius));
-                }
-                else if (kind == KitchenEventKind.PanFire && Mathf.Abs(p.y-pan.y) < 3.9f)
-                {
-                    Vector3 away = Vector3.ProjectOnPlane(p - pan, Vector3.up);
-                    float distance = away.magnitude;
-                    if (distance < .01f) away = Vector3.ProjectOnPlane(tableCenter - pan, Vector3.up);
-                    current = away.normalized * (6f * Mathf.Clamp01(1f-distance/FireRadius));
-                    if (net.IsServer && distance < 1.8f && Time.time >= nextPanDrop[i] && players[i].held >= 0)
-                    {
-                        int food = session.Rules.DropHeld(i);
-                        if (food >= 0)
-                        {
-                            Drop(food, p, away);
-                            nextPanDrop[i] = Time.time + 1.5f;
-                        }
-                    }
+                    float currentSpeed = Mathf.Lerp(2.1f, .65f, Mathf.Clamp01(distance / 7f));
+                    Vector3 outward = Vector3.ProjectOnPlane(p - spillCenter, Vector3.up).normalized;
+                    current = Vector3.Slerp(spillDirection, outward, Mathf.Clamp01(distance/3f))*currentSpeed*Mathf.Clamp01((floodRadius-distance)/.5f);
                 }
                 motor.KitchenCurrent = current;
             }
@@ -119,7 +104,7 @@ namespace KitchenRumble.Pvp
                 if (body == null || body.isKinematic || !session.Rules.Foods.TryGetValue(pair.Key, out var food) || food.location != Location.Ground) continue;
                 if (activeHazard == KitchenEventKind.LowGravity)
                 {
-                    if (body.useGravity) body.AddForce(-Physics.gravity * .57f, ForceMode.Acceleration);
+                    if (body.useGravity) body.AddForce(-Physics.gravity * .21f, ForceMode.Acceleration);
                     continue;
                 }
                 Vector3 mouth = new Vector3(binMouth.center.x, binMouth.max.y + .2f, binMouth.center.z);
@@ -146,6 +131,7 @@ namespace KitchenRumble.Pvp
         void ClearKitchenHazards()
         {
             activeHazard = KitchenEventKind.None;
+            if (sink != null) sink.SetFrozen(false);
             if (hazardArt != null)
             {
                 hazardArt.gameObject.SetActive(false);

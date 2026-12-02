@@ -7,8 +7,12 @@ namespace KitchenRumble.Pvp
     {
         const float CalloutLifetime = 2.4f;
         RectTransform eventLayer;
-        RawImage eventAccent;
-        Text eventTitle, eventClock;
+        KitchenEventDial eventDial, extinguishDial;
+        Text eventTitle, eventClock, warningBanner, extinguishCount;
+        int previousTaps = -1;
+        float lastTapAt = -10f;
+        KitchenEventDial.Face lastFace;
+        static readonly Color32 WarningGold = new Color32(255,201,91,255);
         readonly Text[] eventHeads = new Text[4];
         readonly RaycastHit[] eventSightHits = new RaycastHit[12];
         float eventAnnouncedAt;
@@ -36,26 +40,25 @@ namespace KitchenRumble.Pvp
             eventLayer.anchorMax = Vector2.one;
             eventLayer.offsetMin = eventLayer.offsetMax = Vector2.zero;
 
-            var sign = Panel(eventLayer, "Event timer", new Color32(35, 56, 47, 248), 251, 46);
-            sign.anchorMin = sign.anchorMax = sign.pivot = Vector2.up;
-            sign.anchoredPosition = new Vector2(16, -16);
-            eventAccent = Image(sign, "Event color", 5, 34, Color.white);
-            var stripe = eventAccent.rectTransform;
-            stripe.anchorMin = stripe.anchorMax = stripe.pivot = new Vector2(0, .5f);
-            stripe.anchoredPosition = new Vector2(6, 0);
             var font = Resources.Load<Font>("LilitaOne-Regular") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            eventTitle = ScoreText(sign, "Event", "", font, 24);
-            var title = eventTitle.rectTransform;
-            title.anchorMin = title.anchorMax = title.pivot = new Vector2(0, .5f);
-            title.anchoredPosition = new Vector2(21, 0);
-            title.sizeDelta = new Vector2(168, 38);
-            eventTitle.alignment = TextAnchor.MiddleLeft;
+            eventDial = MakeDial(eventLayer, "Event timer", 90);
+            var dialRect = eventDial.rectTransform;
+            dialRect.anchorMin = dialRect.anchorMax = Vector2.up;
+            dialRect.anchoredPosition = new Vector2(65, -60);
+            eventClock = DialText(dialRect, "Time remaining", font, 28, new Vector2(0,-10), new Vector2(62,35));
+            eventTitle = DialText(dialRect, "Event", font, 19, new Vector2(4,-56), new Vector2(145,26));
+            warningBanner = DialText(eventLayer, "Incoming announcement", font, 35, Vector2.up*32f, new Vector2(620,56));
+            warningBanner.color = new Color32(255,231,166,255);
+            warningBanner.GetComponent<Outline>().effectDistance = new Vector2(2.6f,-2.6f);
+            warningBanner.gameObject.SetActive(false);
 
-            eventClock = ScoreText(sign, "Time remaining", "", font, 25);
-            var clock = eventClock.rectTransform;
-            clock.anchorMin = clock.anchorMax = clock.pivot = new Vector2(1, .5f);
-            clock.anchoredPosition = new Vector2(-14, 0);
-            clock.sizeDelta = new Vector2(52, 38);
+            extinguishDial = MakeDial(eventLayer, "Extinguish prompt", 84);
+            var qte = extinguishDial.rectTransform;
+            qte.anchoredPosition = Vector2.zero;
+            DialText(qte, "Tap key", font, 34, Vector2.up*5, new Vector2(52,40)).text = "H";
+            extinguishCount = DialText(qte, "Taps", font, 15, Vector2.down*18, new Vector2(60,20));
+            DialText(qte, "Extinguish action", font, 23, Vector2.down*57, new Vector2(240,32)).text = "Tap H to put out fire";
+            qte.gameObject.SetActive(false);
             for (int i = 0; i < eventHeads.Length; i++)
             {
                 var label = ScoreText(eventLayer, "Event above P" + (i+1), "", font, i == local ? 30 : 24);
@@ -71,36 +74,90 @@ namespace KitchenRumble.Pvp
             Canvas.preWillRenderCanvases += AlignEventHeads;
         }
 
+        static KitchenEventDial MakeDial(Transform parent, string name, float size)
+        {
+            var dial = new GameObject(name, typeof(RectTransform), typeof(KitchenEventDial)).GetComponent<KitchenEventDial>();
+            dial.rectTransform.SetParent(parent, false);
+            dial.rectTransform.sizeDelta = Vector2.one * size;
+            dial.raycastTarget = false;
+            return dial;
+        }
+
+        static Text DialText(Transform parent, string name, Font font, int size, Vector2 position, Vector2 bounds)
+        {
+            var text = ScoreText(parent, name, "", font, size);
+            text.rectTransform.anchoredPosition = position;
+            text.rectTransform.sizeDelta = bounds;
+            text.alignment = TextAnchor.MiddleCenter;
+            return text;
+        }
+
         void DrawKitchenEventHud(KitchenEventKind kind, int secondsLeft, int ordinal)
         {
             if (Application.isBatchMode || hudRoot == null) return;
-            if (kind == KitchenEventKind.None || secondsLeft <= 0 || !session.State.running || RoundOver)
+            if (world == null || world.roundEnds <= 0 || intro || RoundOver || session.State.aborted)
             {
-                if (eventLayer != null && eventLayer.gameObject.activeSelf) eventLayer.gameObject.SetActive(false);
-                displayedEvent = KitchenEventKind.None;
+                if (eventLayer != null) eventLayer.gameObject.SetActive(false);
                 return;
             }
             if (eventLayer == null) BuildKitchenEventHud();
             if (!eventLayer.gameObject.activeSelf) eventLayer.gameObject.SetActive(true);
-            if (displayedEvent != kind || displayedEventRound != ordinal)
+
+            double warning = MatchRules.WarningRemaining(world.roundEnds, WeaponPresentationTime);
+            var face = kind != KitchenEventKind.None ? KitchenEventDial.Face.Event :
+                warning > 0 ? KitchenEventDial.Face.Warning : KitchenEventDial.Face.Idle;
+            var style = EventStyle(kind);
+            float progress = face == KitchenEventDial.Face.Event ? (float)(KitchenEventAge / MatchRules.EventDuration)
+                : face == KitchenEventDial.Face.Warning ? 1f - (float)warning / MatchRules.WarningSeconds : 0;
+            eventDial.SetFace(face,kind,face == KitchenEventDial.Face.Event ? style.accent : WarningGold,progress);
+            int seconds = face == KitchenEventDial.Face.Warning ? Mathf.CeilToInt((float)warning) : secondsLeft;
+            if (lastFace != face || displayedEventSeconds != seconds || displayedEvent != kind)
             {
-                displayedEvent = kind;
+                eventClock.text = face == KitchenEventDial.Face.Idle ? "" : seconds.ToString();
+                eventTitle.text = face == KitchenEventDial.Face.Idle ? "Events" :
+                    face == KitchenEventDial.Face.Warning ? "Incoming" : style.title;
+                displayedEventSeconds = seconds;
+                lastFace = face;
+            }
+            if (kind != KitchenEventKind.None && (displayedEvent != kind || displayedEventRound != ordinal))
+            {
                 displayedEventRound = ordinal;
                 eventAnnouncedAt = Time.unscaledTime;
-                var style = EventStyle(kind);
-                eventTitle.text = style.title;
-                eventClock.color = eventAccent.color = style.accent;
                 foreach (var label in eventHeads)
                 {
                     label.text = style.title + "!";
                     label.color = style.accent;
                 }
             }
-            if (displayedEventSeconds != secondsLeft)
+            displayedEvent = kind;
+
+            int taps = LocalFireTaps;
+            bool announce = face == KitchenEventDial.Face.Warning && warning >= MatchRules.WarningSeconds - 2.8f && taps < 0;
+            if (warningBanner.gameObject.activeSelf != announce) warningBanner.gameObject.SetActive(announce);
+            if (announce)
             {
-                displayedEventSeconds = secondsLeft;
-                eventClock.text = secondsLeft + "s";
+                string message = "Kitchen event in " + seconds + "s";
+                if (warningBanner.text != message) warningBanner.text = message;
             }
+            DrawExtinguishPrompt(taps);
+        }
+
+        void DrawExtinguishPrompt(int taps)
+        {
+            if (taps != previousTaps)
+            {
+                if (taps > 0 || (taps < 0 && previousTaps == 9 && !Binned(local))) lastTapAt = Time.unscaledTime;
+                if (taps >= 0) extinguishCount.text = taps + " / 10";
+                else if (previousTaps == 9) extinguishCount.text = "10 / 10";
+                previousTaps = taps;
+            }
+            float sinceTap = Time.unscaledTime - lastTapAt;
+            bool completed = taps < 0 && extinguishCount.text == "10 / 10" && sinceTap < .22f;
+            bool visible = taps >= 0 || completed;
+            if (extinguishDial.gameObject.activeSelf != visible) extinguishDial.gameObject.SetActive(visible);
+            if (!visible) return;
+            extinguishDial.SetFace(KitchenEventDial.Face.Extinguish, KitchenEventKind.None, Color.white, completed ? 1f : taps / 10f);
+            extinguishDial.rectTransform.localScale = Vector3.one * (1f + .075f * Mathf.Clamp01(1f - sinceTap / .14f));
         }
 
         void AlignEventHeads()
@@ -115,7 +172,7 @@ namespace KitchenRumble.Pvp
             {
                 var label = eventHeads[i];
                 var body = hitBodies != null ? hitBodies[i] : null;
-                bool show = age < CalloutLifetime && camera != null && body != null && world != null && world.players[i].respawnAt <= 0
+                bool show = displayedEvent != KitchenEventKind.None && age < CalloutLifetime && camera != null && body != null && world != null && world.players[i].respawnAt <= 0
                     && session.State.IsParticipant(i) && !intro;
                 Vector3 view = default;
                 if (show)

@@ -129,6 +129,8 @@ namespace KitchenRumble
         // Match events supply temporary conditions without overwriting the character's tuning.
         public bool LowGravity { get; set; }
         public bool OnIce { get; set; }
+        public float SinkFloatLevel { get; set; } = float.NaN;
+        public bool OnFire { get; set; }
         public Vector3 KitchenCurrent { get; set; }
 
         [Tooltip("形变量。番茄大，肉饼小")]
@@ -371,11 +373,14 @@ namespace KitchenRumble
 
             if (!(Locked && launched))
             {
-                float acceleration = OnIce && !airborne ? (wish.sqrMagnitude > .001f ? 4.8f : 1.7f) : 24f;
-                planar = Vector3.MoveTowards(planar, wish * moveSpeed, acceleration * dt);
+                // Ice keeps horizontal momentum after the player releases or reverses input.
+                float acceleration = OnIce && !airborne ? (wish.sqrMagnitude > .001f ? 3.25f : .78f) : 24f;
+                planar = Vector3.MoveTowards(planar, wish * (OnFire ? moveSpeed * .56f : moveSpeed), acceleration * dt);
             }
 
             bool grounded = TryGetGround(out float groundY);
+            float hover = grounded && groundY < SinkFloatLevel
+                ? Mathf.Min(hoverHeight, Mathf.Max(.015f, SinkFloatLevel-groundY)) : hoverHeight;
             bool wantJump = !Locked && !airborne && grounded && jumpCrouch <= 0f && (NetworkDriven ? NetworkJump : keyboard != null && keyboard.spaceKey.wasPressedThisFrame);
             if (jumpCrouch > 0f && grounded && !airborne)
             {
@@ -385,7 +390,7 @@ namespace KitchenRumble
                     airborne = true;
                     airborneSince = Time.time;
                     JumpSerial++;
-                    hoverVelocity = Mathf.Sqrt(2f * gravity * Mathf.Max(0f, jumpHeight));
+                    hoverVelocity = Mathf.Sqrt(2f * gravity * Mathf.Max(0f, OnFire ? jumpHeight * .38f : jumpHeight));
                     takeoff = 0.11f;
                 }
             }
@@ -402,7 +407,7 @@ namespace KitchenRumble
             Vector3 velocity = HorizontalVelocity(dt) + KitchenCurrent;
             if (airborne)
             {
-                float downwardAcceleration = gravity * (LowGravity ? .43f : 1f);
+                float downwardAcceleration = gravity * (LowGravity ? .79f : 1f);
                 hoverVelocity -= downwardAcceleration * dt;
                 if (airborne && (dropToDash || charging))
                 {
@@ -412,7 +417,7 @@ namespace KitchenRumble
                 }
 
                 velocity.y = hoverVelocity;
-                if (grounded && hoverVelocity <= 0f && transform.position.y <= groundY + hoverHeight + 0.08f)
+                if (grounded && hoverVelocity <= 0f && transform.position.y <= groundY + hover + 0.08f)
                 {
                     float impact = Mathf.Abs(hoverVelocity);
                     float airTime = Time.time - airborneSince;
@@ -436,7 +441,7 @@ namespace KitchenRumble
                 float crouch = 1f - squashAmount;
                 float bob = ShowStun || dashRemaining > 0f ? 0f : HoverBob() * squashAmount;
                 float dip = crouch * (Mathf.Abs(bodyBottomLocal) + dashChargeDip);
-                float targetY = groundY + hoverHeight - dip + bob;
+                float targetY = groundY + hover - dip + bob;
                 float nextY = Mathf.SmoothDamp(transform.position.y, targetY, ref hoverVelocity, hoverSmoothTime);
                 velocity.y = (nextY - transform.position.y) / Mathf.Max(dt, 0.0001f);
             }
@@ -816,7 +821,7 @@ namespace KitchenRumble
 
             DashSerial++; DashedThisFrame=true;
             dashDirection = forward.normalized;
-            dashRemaining = Mathf.Max(0f, dashDistance);
+            dashRemaining = Mathf.Max(0f, OnFire ? dashDistance * .56f : dashDistance);
             fovKick = dashFovKick;
         }
 
@@ -854,7 +859,7 @@ namespace KitchenRumble
                 return planar;
 
             float duration = Mathf.Max(dashDuration, 0.0001f);
-            float speed = dashDistance / duration;
+            float speed = (OnFire ? dashDistance * .56f : dashDistance) / duration;
             float step = Mathf.Min(dashRemaining, speed * dt);
             dashRemaining -= step;
             if (dashRemaining <= 0f)
