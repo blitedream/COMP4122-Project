@@ -126,9 +126,21 @@ namespace KitchenRumble
         public float LastLandImpact { get; private set; }
         public float LastAirTime { get; private set; }
         public bool IsAirborne => airborne;
+
+        [Tooltip("形变量。番茄大，肉饼小")]
+        public float Deform = 1f;
+
+        [Tooltip("形变恢复速度。番茄快，肉饼慢")]
+        public float Recover = 1f;
+
+        public Vector3 VisualScale => visualScale.sqrMagnitude < 0.01f ? Vector3.one : visualScale;
         public bool DashedThisFrame { get; private set; }
         bool previousShift;
-        public void Respawn(Vector3 position) { transform.position=position; planar=Vector3.zero; hoverVelocity=0; airborne=true; airborneSince=Time.time; dashRemaining=0; charging=false;dropToDash=false; launched=false; }
+        public bool Thrown { get; private set; }
+        public bool Airborne => airborne;
+        public void ClearThrown() { Thrown = false; }
+        public void Halt() { planar=Vector3.zero; hoverVelocity=0f; launched=false; airborne=false; charging=false; dashRemaining=0f; dropToDash=false; Thrown=false; }
+        public void Respawn(Vector3 position) { transform.position=position; planar=Vector3.zero; hoverVelocity=0; airborne=true; airborneSince=Time.time; dashRemaining=0; charging=false;dropToDash=false; launched=false; Thrown=false; jumpCrouch=0f; takeoff=0f; landSquash=0f; dashSettle=0f; squashAmount=1f; visualScale=Vector3.one; }
         BoxCollider body;
         Vector3 planar;
         float hoverVelocity;
@@ -144,6 +156,11 @@ namespace KitchenRumble
         Vector3 baseScale = Vector3.one;
         float bodyBottomLocal = -0.35f;
         float squashAmount = 1f;
+        float jumpCrouch;
+        float takeoff;
+        float landSquash;
+        float dashSettle;
+        Vector3 visualScale = Vector3.one;
         Camera viewCamera;
         float restFov = 60f;
         float fovOffset;
@@ -168,6 +185,7 @@ namespace KitchenRumble
             airborne = true;
             airborneSince = Time.time;
             launched = true;
+            Thrown = true;
             planar = away * 3.2f;
             hoverVelocity = 5.5f;
             float face = Mathf.Atan2(-away.x, -away.z) * Mathf.Rad2Deg;
@@ -264,7 +282,7 @@ namespace KitchenRumble
 
         void LateUpdate()
         {
-            ApplyBodyPress();
+            transform.localScale = baseScale;
 
             if (HoldCamera || !LocalView || cameraTransform == null)
                 return;
@@ -314,6 +332,9 @@ namespace KitchenRumble
                 dropToDash = false;
                 dashRemaining = 0f;
                 planar = Vector3.zero;
+                jumpCrouch = 0f;
+                takeoff = 0f;
+                UpdateFeel(Time.deltaTime, 1f);
                 return;
             }
 
@@ -327,7 +348,6 @@ namespace KitchenRumble
                 dashCooldownLeft = Mathf.Max(0f, dashCooldownLeft - dt);
 
             UpdateCharge(keyboard, dt);
-            UpdateSquash(dt);
 
             if (Locked)
                 wish = Vector3.zero;
@@ -346,18 +366,27 @@ namespace KitchenRumble
                 planar = Vector3.MoveTowards(planar, wish * moveSpeed, 24f * dt);
 
             bool grounded = TryGetGround(out float groundY);
-            if (!Locked && !airborne && grounded && (NetworkDriven ? NetworkJump : keyboard != null && keyboard.spaceKey.wasPressedThisFrame))
+            bool wantJump = !Locked && !airborne && grounded && jumpCrouch <= 0f && (NetworkDriven ? NetworkJump : keyboard != null && keyboard.spaceKey.wasPressedThisFrame);
+            if (jumpCrouch > 0f && grounded && !airborne)
             {
-                airborne = true;
-                airborneSince = Time.time;
-                JumpSerial++;
-                hoverVelocity = Mathf.Sqrt(2f * gravity * Mathf.Max(0f, jumpHeight));
+                jumpCrouch -= dt;
+                if (jumpCrouch <= 0f)
+                {
+                    airborne = true;
+                    airborneSince = Time.time;
+                    JumpSerial++;
+                    hoverVelocity = Mathf.Sqrt(2f * gravity * Mathf.Max(0f, jumpHeight));
+                    takeoff = 0.11f;
+                }
             }
+            else if (wantJump)
+                jumpCrouch = 0.09f / Mathf.Max(0.55f, Recover);
 
             if (!airborne && !grounded)
             {
                 airborne = true;
                 airborneSince = Time.time;
+                jumpCrouch = 0f;
             }
 
             Vector3 velocity = HorizontalVelocity(dt);
@@ -382,7 +411,10 @@ namespace KitchenRumble
                     hoverVelocity = 0f;
                     launched = false;
                     if (airTime > .30f && impact > 2.5f)
+                    {
                         LandSerial++;
+                        landSquash = Mathf.Clamp(impact / 10f, 0.45f, 1f);
+                    }
                     if (!Locked && dropToDash)
                         BeginDash();
                 }
@@ -391,13 +423,14 @@ namespace KitchenRumble
             if (!airborne && grounded)
             {
                 float crouch = 1f - squashAmount;
-                float bob = HoverBob() * (1f - crouch);
+                float bob = ShowStun || dashRemaining > 0f ? 0f : HoverBob() * squashAmount;
                 float dip = crouch * (Mathf.Abs(bodyBottomLocal) + dashChargeDip);
                 float targetY = groundY + hoverHeight - dip + bob;
                 float nextY = Mathf.SmoothDamp(transform.position.y, targetY, ref hoverVelocity, hoverSmoothTime);
                 velocity.y = (nextY - transform.position.y) / Mathf.Max(dt, 0.0001f);
             }
 
+            UpdateFeel(dt, grounded ? transform.position.y - groundY : 8f);
             MoveBody(velocity * dt);
         }
 
@@ -602,21 +635,81 @@ namespace KitchenRumble
                 bodyBottomLocal = min;
         }
 
-        void UpdateSquash(float dt)
+        void UpdateFeel(float dt, float groundGap)
         {
-            float target = charging ? Mathf.Lerp(1f, dashChargeSquash, ChargeAmount()) : 1f;
-            float blend = 1f - Mathf.Exp(-18f * dt);
-            squashAmount = Mathf.Lerp(squashAmount, target, blend);
+            float soft = Mathf.Clamp(Deform, 0.45f, 1.45f);
+            float recover = Mathf.Max(0.45f, Recover);
+            if (takeoff > 0f)
+                takeoff = Mathf.Max(0f, takeoff - dt);
+            if (dashSettle > 0f)
+                dashSettle = Mathf.Max(0f, dashSettle - dt * 4.5f * recover);
+            if (landSquash > 0f)
+                landSquash = Mathf.Max(0f, landSquash - dt * 2.6f * recover);
+
+            Vector3 target = Vector3.one;
+            float press = 1f;
+            if (dashRemaining > 0f)
+                target = StretchForward(Mathf.Lerp(1f, 1.42f, soft));
+            else if (dashSettle > 0f)
+            {
+                float y = Mathf.Lerp(1f, 0.7f, dashSettle * Mathf.Clamp01(soft));
+                target = Flat(y);
+                press = y;
+            }
+            else if (jumpCrouch > 0f)
+            {
+                float u = 1f - Mathf.Clamp01(jumpCrouch / 0.12f);
+                float y = Mathf.Lerp(1f, Mathf.Lerp(1f, 0.6f, soft), u);
+                target = Flat(y);
+                press = y;
+            }
+            else if (takeoff > 0f)
+            {
+                float u = Mathf.Clamp01(takeoff / 0.11f);
+                float y = Mathf.Lerp(1f, Mathf.Lerp(1f, 1.3f, soft), u);
+                target = Flat(y);
+            }
+            else if (airborne && hoverVelocity < -1.5f && groundGap < 0.65f && groundGap > 0.02f)
+            {
+                float u = Mathf.Clamp01((-hoverVelocity - 1.5f) / 8f) * Mathf.Clamp01((0.65f - groundGap) / 0.65f);
+                float y = Mathf.Lerp(1f, Mathf.Lerp(1f, 1.24f, soft), u);
+                target = Flat(y);
+            }
+            else if (landSquash > 0f)
+            {
+                float y = Mathf.Lerp(1f, Mathf.Lerp(1f, 0.55f, soft), landSquash);
+                target = Flat(y);
+                press = y;
+            }
+            else if (charging)
+            {
+                float y = Mathf.Lerp(1f, Mathf.Lerp(1f, dashChargeSquash, soft), ChargeAmount());
+                target = Flat(y);
+                press = y;
+            }
+
+            if (ShowStun)
+                press = 1f;
+
+            float sharp = (dashRemaining > 0f ? 26f : 14f) * recover;
+            if (visualScale.sqrMagnitude < 0.01f)
+                visualScale = Vector3.one;
+            visualScale = Vector3.Lerp(visualScale, target, 1f - Mathf.Exp(-sharp * dt));
+            squashAmount = press;
         }
 
-        void ApplyBodyPress()
+        static Vector3 Flat(float y)
         {
-            float widen = Mathf.Lerp(1f, 1.12f, 1f - squashAmount);
-            Vector3 scale = baseScale;
-            scale.x *= widen;
-            scale.y *= squashAmount;
-            scale.z *= widen;
-            transform.localScale = scale;
+            y = Mathf.Clamp(y, 0.38f, 1.65f);
+            float wide = 1f / Mathf.Sqrt(y);
+            return new Vector3(wide, y, wide);
+        }
+
+        static Vector3 StretchForward(float length)
+        {
+            length = Mathf.Clamp(length, 1f, 1.7f);
+            float narrow = 1f / Mathf.Sqrt(length);
+            return new Vector3(narrow, narrow, length);
         }
 
         bool CanDash()
@@ -738,6 +831,7 @@ namespace KitchenRumble
             {
                 dashRemaining = 0f;
                 dashCooldownLeft = dashCooldown;
+                dashSettle = 1f;
             }
 
             return dashDirection * (step / Mathf.Max(dt, 0.0001f));

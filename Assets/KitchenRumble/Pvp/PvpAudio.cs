@@ -103,6 +103,8 @@ namespace KitchenRumble.Pvp
         {
             if (food.location == Location.Oven) return stations[0] + Vector3.up * .3f;
             if (food.location == Location.Pan) return stationSpots[1] + Vector3.up * .12f;
+            if (food.location == Location.Torch) return foodPositions.TryGetValue(food.id, out var torchPos) ? torchPos : stations[2];
+            if (food.location == Location.Sink) return foodPositions.TryGetValue(food.id, out var sinkPos) ? sinkPos : stations[3];
             if (food.location == Location.Hand && food.holder >= 0 && food.holder < 4 && motors[food.holder] != null)
                 return motors[food.holder].transform.position + Vector3.up * .6f;
             if (foodPositions.TryGetValue(food.id, out var position)) return position;

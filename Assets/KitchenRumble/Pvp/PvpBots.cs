@@ -31,7 +31,7 @@ public sealed partial class PvpGame {
   if(session.Rules.MatchOver)return;if(!session.State.bots.Any(x=>x))return;if(botWalkable==null)BuildBotGrid();
   for(int slot=0;slot<4;slot++)if(session.State.bots[slot]){
    var rules=session.Rules;var player=rules.Players[slot];var position=motors[slot].transform.position;Vector3 goal=position;bool use=false;int opponent=-1,actionKind=-1,actionId=-1;
-   if(player.held>=0){var held=rules.Foods[player.held];bool raw=(int)held.ingredient<2&&!held.cooked;goal=raw?stations[(int)held.ingredient]:plates[slot];actionKind=raw?1:2;actionId=raw?(int)held.ingredient:slot;use=true;}
+   if(player.held>=0){var held=rules.Foods[player.held];bool raw=!held.cooked&&((int)held.ingredient<2||(held.ingredient==Ingredient.Cheese&&rules.Stations.ContainsKey(2))||(held.ingredient==Ingredient.Tomato&&rules.Stations.ContainsKey(3)));goal=raw?stations[(int)held.ingredient]:plates[slot];actionKind=raw?1:2;actionId=raw?(int)held.ingredient:slot;use=true;}
    else{
     float best=float.MaxValue;foreach(var f in rules.Foods.Values){if(player.plate[(int)f.ingredient])continue;Vector3 point;
      if(f.location==Location.Ground&&foodPositions.TryGetValue(f.id,out point)){}

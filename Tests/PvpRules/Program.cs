@@ -7,7 +7,7 @@ class Program
  static void Main()
  {
   var r=new MatchRules(new RulesConfig{hitsToDrop=2,ovenSeconds=5,panSeconds=3});
-  r.AddStation(0,Ingredient.Bun);r.AddStation(1,Ingredient.Patty);
+  r.AddStation(0,Ingredient.Bun);r.AddStation(1,Ingredient.Patty);r.AddStation(2,Ingredient.Cheese);r.AddStation(3,Ingredient.Tomato);
   Check(!r.CanAttack(0),"lobby disabled");r.Start();
   Check(r.CompleteKnifeTurn(0,0,new[]{0,1,1,2}).Count==0,"one per target per turn");
   Check(r.Players[0].hits==0 && r.Players[1].hits==1 && r.Players[2].hits==1,"no self hit");
@@ -21,6 +21,7 @@ class Program
   Check(!r.PutOnPlate(3,2)&&r.PutOnPlate(3,3),"own plate only");
   Check(!r.HasOutstanding(1)&&r.Players[3].plate[1],"plating frees source");
   int cheese=r.CompleteKnifeTurn(0,3,new[]{2})[0];r.Pickup(2,cheese);
+  Check(!r.PutOnPlate(2,2),"raw cheese cannot plate");
   Check(r.DashContact(0,2,0)==cheese&&r.Players[0].held<0,"dash drops but does not steal");
   r.Pickup(2,cheese);Check(r.DashContact(0,2,0)==-1,"same dash cannot repeat");
   Check(r.DashContact(0,1,1,10,90)<0&&r.Players[1].stunUntil==15&&r.IsStunned(1,14.9)&&!r.IsStunned(1,15),"dash stuns for five seconds");
@@ -36,6 +37,8 @@ class Program
    int food=r.CompleteKnifeTurn(attacker,turn++,new[]{source})[0];
    Check(r.Pickup(3,food),"collect missing ingredient");
    if(source==0){Check(r.PutOnStation(3,0,20),"bake");Check(r.TakeFromStation(3,0,25),"baked ready");}
+   if(source==2){Check(r.PutOnStation(3,2,30),"torch");Check(r.TakeFromStation(3,2,50),"cheese ready");}
+   if(source==3){Check(r.PutOnStation(3,3,60),"wash");Check(r.TakeFromStation(3,3,80),"tomato ready");}
    Check(r.PutOnPlate(3,3),"plate correct ingredient");
   }
   Check(r.Winner<0&&r.Players[3].burgers==1&&r.CanAttack(0),"one burger scores and the round continues");

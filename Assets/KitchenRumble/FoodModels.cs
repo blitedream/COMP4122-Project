@@ -24,7 +24,8 @@ namespace KitchenRumble
         static Material Mat(Color c)
         {
             if(materials.TryGetValue(c,out var m) && m != null)return m;
-            m=Template != null ? new Material(Template) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            if(Template != null) m = new Material(Template);
+            else { var shader = Shader.Find("Universal Render Pipeline/Lit"); if (shader == null) return null; m = new Material(shader); }
             m.color=c;m.SetFloat("_Smoothness",.28f);materials[c]=m;return m;
         }
         public static GameObject Part(Transform parent,string name,PrimitiveType shape,Vector3 pos,Vector3 scale,Color colour,bool solid=false)

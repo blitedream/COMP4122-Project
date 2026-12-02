@@ -140,14 +140,7 @@ namespace KitchenRumble.Pvp
             music.loop = true;
             music.spatialBlend = 0f;
             music.volume = 0f;
-            music.clip = catalog.lobbyMusic;
-            musicTarget = catalog.lobbyMusic != null ? MusicVolume : 0f;
-            if (catalog.lobbyMusic == null)
-            {
-                Debug.LogError("[AUDIO] Lobby music is missing from the catalog.");
-                return;
-            }
-            music.Play();
+            musicTarget = 0f;
         }
 
         void BuildCharge()
@@ -239,10 +232,6 @@ namespace KitchenRumble.Pvp
 
         public void FadeMusicIn()
         {
-            if (music == null || catalog == null || catalog.lobbyMusic == null) return;
-            if (!music.isPlaying) music.Play();
-            musicTarget = MusicVolume;
-            musicStopWhenQuiet = false;
         }
 
         void TickMusic(float dt)

@@ -3,11 +3,11 @@ using System.Collections.Generic;
 namespace KitchenRumble.Pvp
 {
     public enum Ingredient { Bun, Patty, Cheese, Tomato }
-    public enum Location { Ground, Hand, Oven, Pan }
+    public enum Location { Ground, Hand, Oven, Pan, Torch, Sink }
     [Serializable] public sealed class RulesConfig
     {
         public int hitsToDrop = 50;
-        public float ovenSeconds = 20, panSeconds = 20;
+        public float ovenSeconds = 20, panSeconds = 20, torchSeconds = 20, sinkSeconds = 20;
     }
     [Serializable] public sealed class PlayerState
     {
@@ -52,8 +52,10 @@ namespace KitchenRumble.Pvp
         double clockStart = double.NaN;
         public MatchRules(RulesConfig settings)
         {
-            if (settings == null || settings.hitsToDrop < 1 || settings.ovenSeconds < 0 || settings.panSeconds < 0 || float.IsNaN(settings.ovenSeconds) || float.IsNaN(settings.panSeconds) || float.IsInfinity(settings.ovenSeconds) || float.IsInfinity(settings.panSeconds)) throw new ArgumentException("Invalid rule configuration");
-            config = new RulesConfig { hitsToDrop = settings.hitsToDrop, ovenSeconds = settings.ovenSeconds, panSeconds = settings.panSeconds };
+            if (settings == null || settings.hitsToDrop < 1 || settings.ovenSeconds < 0 || settings.panSeconds < 0 || settings.torchSeconds < 0 || settings.sinkSeconds < 0 || float.IsNaN(settings.ovenSeconds) || float.IsNaN(settings.panSeconds) || float.IsNaN(settings.torchSeconds) || float.IsNaN(settings.sinkSeconds) || float.IsInfinity(settings.ovenSeconds) || float.IsInfinity(settings.panSeconds) || float.IsInfinity(settings.torchSeconds) || float.IsInfinity(settings.sinkSeconds)) throw new ArgumentException("Invalid rule configuration");
+            float torch = settings.torchSeconds > 0f ? settings.torchSeconds : 20f;
+            float sink = settings.sinkSeconds > 0f ? settings.sinkSeconds : 20f;
+            config = new RulesConfig { hitsToDrop = settings.hitsToDrop, ovenSeconds = settings.ovenSeconds, panSeconds = settings.panSeconds, torchSeconds = torch, sinkSeconds = sink };
             for (int i = 0; i < 4; i++) Players[i] = new PlayerState { id = i, ingredient = (Ingredient)i };
         }
         bool Active(int player) => Started && !MatchOver && player >= 0 && player < 4;
@@ -83,7 +85,7 @@ namespace KitchenRumble.Pvp
         { foreach (var food in Foods.Values) if (food.source == source) return true; return false; }
         public void AddStation(int id, Ingredient accepts)
         {
-            if (accepts != Ingredient.Bun && accepts != Ingredient.Patty) throw new ArgumentException("Only oven or pan");
+            if (accepts != Ingredient.Bun && accepts != Ingredient.Patty && accepts != Ingredient.Cheese && accepts != Ingredient.Tomato) throw new ArgumentException("Only oven, pan, torch or sink");
             Stations.Add(id, new StationState { id = id, accepts = accepts });
         }
         public List<int> CompleteKnifeTurn(int attacker, long turn, IEnumerable<int> contacts)
@@ -138,12 +140,16 @@ namespace KitchenRumble.Pvp
         {
             if (!Active(player) || double.IsNaN(now) || double.IsInfinity(now) || !Stations.TryGetValue(stationId, out var station) || station.food >= 0 || !Foods.TryGetValue(Players[player].held, out var f) || f.cooked || f.ingredient != station.accepts) return false;
             Players[player].held = -1; f.holder = -1; f.station = stationId;
-            f.location = f.ingredient == Ingredient.Bun ? Location.Oven : Location.Pan;
-            f.readyAt = now + (f.ingredient == Ingredient.Bun ? config.ovenSeconds : config.panSeconds);
+            if (f.ingredient == Ingredient.Bun) { f.location = Location.Oven; f.readyAt = now + config.ovenSeconds; }
+            else if (f.ingredient == Ingredient.Patty) { f.location = Location.Pan; f.readyAt = now + config.panSeconds; }
+            else if (f.ingredient == Ingredient.Cheese) { f.location = Location.Torch; f.readyAt = now + config.torchSeconds; }
+            else { f.location = Location.Sink; f.readyAt = now + config.sinkSeconds; }
             station.food = f.id; return true;
         }
         public int ReleaseFinishedPan(double now) => ReleaseFinished(now, Ingredient.Patty);
         public int ReleaseFinishedOven(double now) => ReleaseFinished(now, Ingredient.Bun);
+        public int ReleaseFinishedTorch(double now) => ReleaseFinished(now, Ingredient.Cheese);
+        public int ReleaseFinishedSink(double now) => ReleaseFinished(now, Ingredient.Tomato);
         int ReleaseFinished(double now, Ingredient kind)
         {
             if (!Started || MatchOver || double.IsNaN(now) || double.IsInfinity(now)) return -1;
@@ -169,7 +175,7 @@ namespace KitchenRumble.Pvp
         {
             if (!Active(player) || player != plateOwner || !Foods.TryGetValue(Players[player].held, out var f)) return false;
             int kind = (int)f.ingredient;
-            if (Players[player].plate[kind] || (kind < 2 && !f.cooked)) return false;
+            if (Players[player].plate[kind] || !f.cooked) return false;
             Players[player].plate[kind] = true; Players[player].held = -1; Foods.Remove(f.id);
             bool complete = true; foreach (bool layer in Players[player].plate) complete &= layer;
             if (complete) { Players[player].burgers++; for (int i = 0; i < 4; i++) Players[player].plate[i] = false; }

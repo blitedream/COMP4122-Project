@@ -47,7 +47,8 @@ namespace KitchenRumble
         float cycleUntil = -1f;
         float cardScale = 0.0008f;
         float blinkIn;
-        float punch;
+        float expressAmt;
+        float expressT = 1f;
         bool eyesShut;
 
         void Awake()
@@ -244,20 +245,28 @@ namespace KitchenRumble
             string next = cycleFaces ? CycledText() : eyesShut ? blink : TextFor(pose);
             if (label.text != next)
             {
+                bool blinkChange = next == blink || label.text == blink;
                 label.text = next;
-                punch = cycleFaces ? 0.35f : 1f;
+                expressAmt = cycleFaces ? 0.35f : blinkChange ? 0.45f : 1f;
+                expressT = 0f;
             }
 
-            punch = Mathf.MoveTowards(punch, 0f, Time.deltaTime * (cycleFaces ? 1.4f : 5f));
-            float pulse = Mathf.Lerp(1f, cycleFaces ? 1.06f : 1.28f, punch);
+            expressT = Mathf.MoveTowards(expressT, 1f, Time.deltaTime / (cycleFaces ? 0.34f : 0.22f));
+            float yMul = Mathf.Lerp(1f, ExpressionShape(expressT), expressAmt);
+            float xMul = 1f / Mathf.Sqrt(Mathf.Max(0.5f, yMul));
             if (faceBoard != null)
-                card.localScale = new Vector3(boardScale.x, boardScale.y, Mathf.Max(boardScale.x, boardScale.y)) * pulse;
+                card.localScale = new Vector3(boardScale.x * xMul, boardScale.y * yMul, Mathf.Max(boardScale.x, boardScale.y));
             else
-            {
-                float scale = cardScale * pulse;
-                if (Mathf.Abs(card.localScale.x - scale) > 0.00001f)
-                    card.localScale = new Vector3(scale, scale, scale);
-            }
+                card.localScale = new Vector3(cardScale * xMul, cardScale * yMul, cardScale);
+        }
+
+        static float ExpressionShape(float t)
+        {
+            if (t < 0.3f)
+                return Mathf.Lerp(1f, 0.7f, t / 0.3f);
+            if (t < 0.62f)
+                return Mathf.Lerp(0.7f, 1.28f, (t - 0.3f) / 0.32f);
+            return Mathf.Lerp(1.28f, 1f, Mathf.Clamp01((t - 0.62f) / 0.38f));
         }
 
         string CycledText()

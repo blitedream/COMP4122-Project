@@ -60,6 +60,7 @@ namespace KitchenRumble.Pvp
             foreach (var knife in FindObjectsByType<SideKnife>(FindObjectsSortMode.None)) knife.enabled = false;
             foreach(var controller in FindObjectsByType<FirstPersonController>(FindObjectsSortMode.None))controller.enabled=false;
             foreach(var prop in FindObjectsByType<UfoFloat>(FindObjectsSortMode.None))prop.enabled=false;
+            foreach(var t in FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None))if(t.name=="fire"){var hover=t.GetComponent<CheeseTorch>()??t.gameObject.AddComponent<CheeseTorch>();hover.Bind();break;}
             gameObject.AddComponent<PvpGame>();
             LobbyCast.Show();
             var lobbyPrefab = Resources.Load<PvpLobbyView>("PvpLobby");
@@ -143,7 +144,8 @@ namespace KitchenRumble.Pvp
         }
         void BeginMatch()
         {
-            for(int i=0;i<4;i++)State.bots[i]=i>=State.clients.Length&&i<State.clients.Length+State.aiCount;
+            bool soloTomato=quickSolo&&State.clients.Length==1;
+            for(int i=0;i<4;i++)State.bots[i]=soloTomato?i!=3:i>=State.clients.Length&&i<State.clients.Length+State.aiCount;
             State.running=true;Rules=new MatchRules(settings);Rules.Start();State.message="Match started";
             Debug.Log("[PVP] MATCH START humans="+State.clients.Length+" AI="+State.aiCount);
         }
@@ -184,6 +186,7 @@ namespace KitchenRumble.Pvp
             {Debug.Log(smokeSucceeded?"[PVP] SESSION SMOKE PASS":"[PVP] SESSION SMOKE FAIL");Application.Quit(smokeSucceeded?0:2);}
         }
         public void SetAddress(string value) { address = value; }
+        public int PlayerSlot(ulong clientId){int index=System.Array.IndexOf(State.clients,clientId);if(index<0)return -1;if(quickSolo&&State.clients!=null&&State.clients.Length==1)return 3;return index;}
         public void StartSolo() { quickSolo = true; State.aiCount = 3; Connect(true); }
         public void EnterPractice()
         {

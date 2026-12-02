@@ -298,7 +298,9 @@ namespace KitchenRumble.Pvp
 
         static Material BarMaterial(Color color)
         {
-            var material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) return null;
+            var material = new Material(shader);
             material.color = color;
             return material;
         }
