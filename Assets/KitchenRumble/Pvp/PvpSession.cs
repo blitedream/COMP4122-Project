@@ -41,10 +41,13 @@ namespace KitchenRumble.Pvp
         bool joinForm, focusAddress, leaving;
         public bool MatchMenuOpen { get; private set; }
         SaladTutorial tutorial;
+        PvpGame game;
+        bool backKeyHeld;
+        int backFrame = -1;
         float connectDeadline;
         readonly System.Collections.Generic.Dictionary<ulong,bool> readiness = new System.Collections.Generic.Dictionary<ulong,bool>();
         bool handlers, smoke, autoReady, smokeSucceeded; float smokeEnd;
-        GUIStyle lobbyLabel, lobbyButton, lobbyField, creditsLabel; Font lobbyFont; PvpLobbyView lobbyView; EventSystem uiEvents; bool creditsOpen;
+        Font lobbyFont; PvpLobbyView lobbyView; EventSystem uiEvents; bool creditsOpen;
         const string Snapshot = "pvp/lobby", Ready = "pvp/ready";
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
@@ -75,7 +78,7 @@ namespace KitchenRumble.Pvp
             foreach(var controller in FindObjectsByType<FirstPersonController>(FindObjectsSortMode.None))controller.enabled=false;
             foreach(var prop in FindObjectsByType<UfoFloat>(FindObjectsSortMode.None))prop.enabled=false;
             foreach(var t in FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None))if(t.name=="fire"){var hover=t.GetComponent<CheeseTorch>()??t.gameObject.AddComponent<CheeseTorch>();hover.Bind();break;}
-            gameObject.AddComponent<PvpGame>();
+            game = gameObject.AddComponent<PvpGame>();
             LobbyCast.Show();
             var lobbyPrefab = Resources.Load<PvpLobbyView>("PvpLobby");
             lobbyView = lobbyPrefab != null ? Instantiate(lobbyPrefab) : PvpLobbyView.Create();
@@ -245,11 +248,8 @@ namespace KitchenRumble.Pvp
                 manager.Shutdown();
             }
             var keyboard=UnityEngine.InputSystem.Keyboard.current;
-            if(keyboard!=null && keyboard.escapeKey.wasPressedThisFrame)
-            {
-                if(OverlayOpen)CloseOverlay();
-                else OpenOverlay();
-            }
+            if (keyboard != null && keyboard.escapeKey.wasReleasedThisFrame) backKeyHeld = false;
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) HandleBack();
             var args=Environment.GetCommandLineArgs();
             if(manager.IsServer&&!State.running&&!State.aborted&&Array.IndexOf(args,"-pvpAiTest")>=0&&Time.realtimeSinceStartup>3){int expected=1;int at=Array.IndexOf(args,"-pvpHumans");if(at>=0&&at+1<args.Length)int.TryParse(args[at+1],out expected);if(State.clients.Length==expected){State.aiCount=4-expected;StartMatch();}}
             smokeSucceeded |= State.running;
@@ -257,6 +257,23 @@ namespace KitchenRumble.Pvp
             {Debug.Log(smokeSucceeded?"[PVP] SESSION SMOKE PASS":"[PVP] SESSION SMOKE FAIL");Application.Quit(smokeSucceeded?0:2);}
         }
         public void SetAddress(string value) { address = value; }
+        void HandleBack()
+        {
+            if (leaving || backKeyHeld || backFrame == Time.frameCount) return;
+            backKeyHeld = true;
+            backFrame = Time.frameCount;
+            if (OverlayOpen) { CloseOverlay(); return; }
+            if (lobbyView != null && lobbyView.CreditsVisible) { lobbyView.CloseCredits(); return; }
+            if (creditsOpen) { creditsOpen = false; return; }
+            if (soloSetup) { soloSetup = false; connectionError = null; return; }
+            bool connecting = joinForm && State.clients.Length == 0;
+            if (State.aborted || connecting || (tutorial != null && tutorial.Complete) || (game != null && game.RoundOver))
+            {
+                ReturnHome();
+                return;
+            }
+            OpenOverlay();
+        }
         public void StartSaladTutorial()
         {
             if (tutorial != null || leaving || OverlayOpen || soloSetup || joinForm || manager.IsListening || State.aborted) return;
@@ -346,20 +363,18 @@ namespace KitchenRumble.Pvp
             Application.Quit();
 #endif
         }
-        void EnsureLobbyStyles()
-        {
-            if (lobbyLabel != null) return;
-
-            lobbyFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "Arial" }, 28);
-            lobbyLabel = new GUIStyle(GUI.skin.label) { font = lobbyFont, fontSize = 28, wordWrap = true };
-            lobbyButton = new GUIStyle(GUI.skin.button) { font = lobbyFont, fontSize = 26, fixedHeight = 52 };
-            lobbyField = new GUIStyle(GUI.skin.textField) { font = lobbyFont, fontSize = 26, fixedHeight = 44 };
-            creditsLabel = new GUIStyle(lobbyLabel) { fontSize = 18 };
-        }
         void OnGUI()
         {
             if(leaving || Application.isBatchMode)return;
-            EnsureLobbyStyles();
+            var key = Event.current;
+            if (key.keyCode == KeyCode.Escape && (key.type == EventType.KeyDown || key.type == EventType.KeyUp))
+            {
+                if (key.type == EventType.KeyDown) HandleBack(); else backKeyHeld = false;
+                key.Use();
+                return;
+            }
+            if (lobbyView != null && lobbyView.CreditsVisible) return;
+            if (lobbyFont == null) lobbyFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "Arial" }, 28);
             float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 800f);
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale,scale,1));
@@ -375,77 +390,20 @@ namespace KitchenRumble.Pvp
                 else if(PanelButton(new Rect(right,16,205,52),"Settings"))OpenOverlay();
                 GUI.matrix=previous;return;
             }
-            if(PanelButton(new Rect(right,16,205,52),"Quit game"))QuitGame();
-            bool home = !soloSetup && !joinForm && !manager.IsListening && !State.aborted && !State.running;
-            if(home && PanelButton(new Rect(20,16,78,48),"ESC"))OpenOverlay();
-            if(PanelButton(new Rect(right,home?80:144,205,52),"Settings"))OpenOverlay();
-            if(soloSetup){DrawSoloSetup(Screen.width/scale,Screen.height/scale);GUI.matrix=previous;return;}
-            if(joinForm || manager.IsListening || State.aborted || State.running)
-                if(PanelButton(new Rect(right,80,205,52),"Main menu"))ReturnHome();
-            if(State.aborted || (joinForm && State.clients.Length==0)){
-                GUI.Box(new Rect(20,20,680,320),GUIContent.none);
-                GUILayout.BeginArea(new Rect(36,32,648,290));
-                GUILayout.Label("JOIN GAME",lobbyLabel);
-                if(State.aborted)GUILayout.Label(State.message,lobbyLabel);
-                else if(manager.IsListening)GUILayout.Label("Connecting to "+address+" ...",lobbyLabel);
-                else {
-                    GUILayout.Label("Host IPv4 address",lobbyLabel);
-                    GUI.SetNextControlName("HostIPv4");
-                    address=GUILayout.TextField(address,32,lobbyField);
-                    if(focusAddress && Event.current.type==EventType.Repaint){GUI.FocusControl("HostIPv4");focusAddress=false;}
-                    if(LayoutKey("Connect",lobbyButton))Connect(false);
-                    if(connectionError!=null)GUILayout.Label(connectionError,lobbyLabel);
-                }
-                GUILayout.EndArea();GUI.matrix=previous;return;
-            }
-            if(!manager.IsListening){
-                if(connectionError!=null)GUI.Box(new Rect(410,740,600,44),connectionError);
-                GUI.matrix=previous;return;
-            }
-            GUI.Box(new Rect(20,20,680,730),GUIContent.none);
-            GUILayout.BeginArea(new Rect(36, 32, 648, 702));
+            if (!soloSetup && (joinForm || manager.IsListening || State.aborted))
             {
-                GUILayout.Label("KITCHEN RUMBLE   /   LAN ROOM",lobbyLabel);
-                if (manager.IsServer) DrawHostAddress();
-                GUILayout.Label(State.message, lobbyLabel);
-                DrawRoomRoster();
-                int ownSlot=Array.IndexOf(State.clients,manager.LocalClientId);
-                if(!State.running&&!State.aborted&&ownSlot>=0&&!State.ready[ownSlot]&&GUILayout.Button("Ready", lobbyButton)){KitchenAudio.PlayUiReady();SetReady();}
-                if(manager.IsServer&&!State.aborted){
-                    GUILayout.BeginHorizontal();
-                    GUI.enabled=State.clients.Length+State.aiCount<4;
-                    if(GUILayout.Button("+ Add AI", lobbyButton)){KitchenAudio.PlayUiClick();State.aiCount++;Publish();}
-                    GUI.enabled=State.aiCount>0;
-                    if(GUILayout.Button("- Remove AI", lobbyButton)){KitchenAudio.PlayUiClick();State.aiCount--;Publish();}
-                    GUI.enabled=true;
-                    GUILayout.EndHorizontal();
-                    GUILayout.Label("Humans: "+State.clients.Length+" / 4    AI: "+State.aiCount, lobbyLabel);
-                    if(State.clients.Length+State.aiCount<4)GUILayout.Label("Unused ingredient roles are non-competing practice dummies.", lobbyLabel);
-                    if(GUILayout.Button("Start match now", lobbyButton))StartMatch();
-                }else GUILayout.Label("Ready up, then wait for the host to start.", lobbyLabel);
-                if(GUILayout.Button(creditsOpen?"Hide credits":"Credits", lobbyButton)){creditsOpen=!creditsOpen;KitchenAudio.PlayUiClick();}
-                if(creditsOpen)GUILayout.Label(PvpCredits.FullText, creditsLabel);
-            }
-            GUILayout.EndArea();
-
-            GUI.matrix = previous;
-        }
-        void DrawHostAddress()
-        {
-            if (string.IsNullOrEmpty(roomAddress))
-            {
-                GUILayout.Label("Connect to Wi-Fi or Ethernet to share your LAN IP.", lobbyLabel);
+                float roomScale = Mathf.Min(Screen.width / 920f, Screen.height / 634f, Mathf.Max(1f, Screen.height / 1000f));
+                GUI.matrix = Matrix4x4.Scale(new Vector3(roomScale, roomScale, 1));
+                DrawRoomPage(Screen.width / roomScale, Screen.height / roomScale);
+                GUI.matrix = previous;
                 return;
             }
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("LAN IP: " + roomAddress, lobbyLabel);
-            if (LayoutKey(Time.unscaledTime < copiedUntil ? "Copied!" : "Copy IP", lobbyButton, GUILayout.Width(150)))
-            {
-                GUIUtility.systemCopyBuffer = roomAddress;
-                copiedUntil = Time.unscaledTime + 2f;
-                KitchenAudio.PlayUiClick();
-            }
-            GUILayout.EndHorizontal();
+            if(PanelButton(new Rect(right,16,205,52),"Quit game"))QuitGame();
+            if(!soloSetup && PanelButton(new Rect(20,16,78,48),"ESC"))OpenOverlay();
+            if(PanelButton(new Rect(right,soloSetup?144:80,205,52),"Settings"))OpenOverlay();
+            if(soloSetup)DrawSoloSetup(Screen.width/scale,Screen.height/scale);
+            else if(connectionError!=null)GUI.Box(new Rect(410,740,600,44),connectionError);
+            GUI.matrix = previous;
         }
         void OnDestroy()
         {

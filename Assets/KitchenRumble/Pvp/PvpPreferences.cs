@@ -174,12 +174,6 @@ namespace KitchenRumble.Pvp
             return clicked;
         }
 
-        bool LayoutKey(string label, GUIStyle layout, params GUILayoutOption[] options)
-        {
-            Rect area = GUILayoutUtility.GetRect(new GUIContent(label),layout,options);
-            return PanelButton(area,label);
-        }
-
         void DrawOverlay(float width,float height)
         {
             GUI.depth=-100;

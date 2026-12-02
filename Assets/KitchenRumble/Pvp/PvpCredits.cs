@@ -22,9 +22,11 @@ namespace KitchenRumble.Pvp
             "Kitchen Rumble \u2014 original procedural sound effects\n\n" +
             "Click CLOSE to return.";
 
-        public static void AttachLobby(Transform lobbyRoot)
+        public static GameObject AttachLobby(Transform lobbyRoot)
         {
-            if (lobbyRoot == null || lobbyRoot.Find("Credits") != null) return;
+            if (lobbyRoot == null) return null;
+            var existing = lobbyRoot.Find("Credits Panel");
+            if (existing != null) return existing.gameObject;
             var font = Resources.Load<Font>("LilitaOne-Regular");
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
@@ -140,6 +142,7 @@ namespace KitchenRumble.Pvp
                 panelObject.SetActive(false);
             });
             panelButton.onClick.AddListener(() => panelObject.SetActive(false));
+            return panelObject;
         }
     }
 }

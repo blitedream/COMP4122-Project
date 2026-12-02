@@ -11,6 +11,9 @@ namespace KitchenRumble.Pvp
         public InputField address;
         public Button soloButton, hostButton, joinButton;
         PvpSession session;
+        GameObject creditsPanel;
+        public bool CreditsVisible => creditsPanel != null && creditsPanel.activeInHierarchy;
+        public void CloseCredits() => creditsPanel.SetActive(false);
 
         public void Bind(PvpSession owner)
         {
@@ -33,7 +36,7 @@ namespace KitchenRumble.Pvp
             if (background != null) background.gameObject.SetActive(false);
             address.gameObject.SetActive(false);
             Dress();
-            PvpCredits.AttachLobby(transform);
+            creditsPanel = PvpCredits.AttachLobby(transform);
         }
 
         void Dress()

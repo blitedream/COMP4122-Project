@@ -70,7 +70,7 @@ namespace KitchenRumble.Pvp
             Color green = new Color32(24, 49, 43, 244);
             coachPanel = Swatch(canvasRect, "Chef guidance", Vector2.zero, Vector2.zero, 18, 18, 492, 142, green).rectTransform;
             Swatch(coachPanel, "Edge", TopLeft, TopLeft, 0, 0, 5, 142, Leaf);
-            Label(coachPanel, "Speaker", 19, -9, 220, 21, "CHEF", 16, Leaf, heading);
+            Label(coachPanel, "Speaker", 19, -9, 220, 21, "CHEF BUN", 16, Leaf, heading);
             Label(coachPanel, "Menu shortcut", 344, -9, 130, 22, "[Esc]  Menu", 17, Paper, body, TextAnchor.MiddleRight);
             instruction = Label(coachPanel, "Step", 18, -31, 456, 32, "", 27, Paper, heading);
             dialogue = Label(coachPanel, "Chef line", 19, -63, 454, 45, "", 18, Color.white, body);

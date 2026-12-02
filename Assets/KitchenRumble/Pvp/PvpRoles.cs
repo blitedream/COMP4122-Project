@@ -14,7 +14,6 @@ namespace KitchenRumble.Pvp
         readonly Dictionary<ulong, int> assignedRoles = new Dictionary<ulong, int>();
         readonly Dictionary<ulong, ulong> swapOffers = new Dictionary<ulong, ulong>();
         int preferredRole;
-        GUIStyle roleButton;
 
         int SwapTarget(ulong client)
         {
@@ -89,43 +88,6 @@ namespace KitchenRumble.Pvp
             if (!manager.IsServer || !reader.TryBeginRead(1)) return;
             reader.ReadValueSafe(out byte role);
             ChangeRole(sender, role);
-        }
-
-        void DrawRoomRoster()
-        {
-            int botsLeft = State.aiCount;
-            int localRole = RoleOf(manager.LocalClientId);
-            int ownIndex = Array.IndexOf(State.clients, manager.LocalClientId);
-            if (roleButton == null)
-                roleButton = new GUIStyle(lobbyButton) { fontSize = 20, fixedHeight = 38 };
-            for (int role = 0; role < 4; role++)
-            {
-                int i = Array.IndexOf(State.roles, role);
-                bool own = localRole == role;
-                string status, action;
-                int targetRole = role;
-                if (i >= 0)
-                {
-                    status = (own ? "You / " : "") + (State.ready[i] ? "Ready" : "Waiting");
-                    bool incoming = State.swapTargets[i] == localRole;
-                    bool offered = ownIndex >= 0 && State.swapTargets[ownIndex] == role;
-                    action = own ? "" : incoming ? "Accept swap" : offered ? "Cancel offer" : "Offer swap";
-                    if (offered && !incoming) targetRole = localRole;
-                }
-                else
-                {
-                    status = botsLeft-- > 0 ? "AI opponent" : "Open";
-                    action = "Choose";
-                }
-                GUILayout.BeginHorizontal();
-                GUILayout.Label((Ingredient)role + "  /  " + status, lobbyLabel, GUILayout.ExpandWidth(true));
-                if (action.Length > 0 && LayoutKey(action, roleButton, GUILayout.Width(152)))
-                {
-                    KitchenAudio.PlayUiClick();
-                    RequestRole(targetRole);
-                }
-                GUILayout.EndHorizontal();
-            }
         }
 
         void RequestRole(int next)

@@ -38,6 +38,8 @@ namespace KitchenRumble.Pvp
         int resultField, resultWinner = -2;
         float resultAt;
         bool resultHooked;
+        public bool RoundOver => session.State.running && ((world != null && (world.over || world.winner >= 0)) ||
+            (net.IsServer && session.Rules != null && session.Rules.MatchOver));
         static Sprite resultPanelSprite;
         static readonly string[] ResultNames = { "BUN", "PATTY", "CHEESE", "TOMATO" };
 
@@ -260,7 +262,7 @@ namespace KitchenRumble.Pvp
                 Place(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(84f, 48f), new Vector2(-8f, 0f));
             }
 
-            var hint = ResultText(body, "Hint", "PRESS ESC FOR SETTINGS AND MAIN MENU", 15, new Color(0.98f, 0.95f, 0.88f, 0.6f), TextAnchor.MiddleCenter);
+            var hint = ResultText(body, "Hint", "ESC   MAIN MENU", 15, new Color(0.98f, 0.95f, 0.88f, 0.6f), TextAnchor.MiddleCenter);
             Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(720f, 22f), new Vector2(0f, 34f));
 
             // Music credit uses the system font because LilitaOne has no em dash or middle dot.

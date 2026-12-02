@@ -46,8 +46,8 @@ namespace KitchenRumble.Pvp
 
         public string CoachLine => step switch
         {
-            Step.GetProduce when LettuceServed => "The greens are in. Pick up the tomato from the same tray.",
-            Step.GetProduce => "Let's make a salad. Take the lettuce from the tray on your left.",
+            Step.GetProduce when LettuceServed => "The greens are in. Pick up the tomato from the same plate.",
+            Step.GetProduce => "I'm Chef Bun. Follow the arrow to pick up your lettuce.",
             Step.PlaceOnBoard => "Use the board in the middle. Set the " + Produce + " down there.",
             Step.Cut => "Watch my knife. Give yours three separate clicks.",
             Step.LiftFromBoard => "Nice cuts! Pick up the pieces from the board.",
@@ -63,7 +63,7 @@ namespace KitchenRumble.Pvp
                 if (Complete) return "";
                 if (!WithinReach())
                 {
-                    string station = step == Step.GetProduce ? "produce tray" : step == Step.Serve ? "bowl" : "cutting board";
+                    string station = step == Step.GetProduce ? "produce plate" : step == Step.Serve ? "bowl" : "cutting board";
                     return "WASD   Move to the " + station;
                 }
                 return step switch
@@ -120,8 +120,20 @@ namespace KitchenRumble.Pvp
         {
             Transform target = Target;
             if (target == null) return false;
-            Vector3 offset = world.PlayerPosition - target.position;
-            return Mathf.Abs(offset.y) <= 1.6f && offset.x * offset.x + offset.z * offset.z <= Reach * Reach;
+            Vector3 player = world.PlayerPosition;
+            if (Mathf.Abs(player.y - target.position.y) > 1.6f) return false;
+            float distance = HorizontalDistanceSquared(player, target.position);
+            if (distance > Reach * Reach) return false;
+            // All three stations share one island. E acts at the station the player approached.
+            float nearest = Mathf.Min(HorizontalDistanceSquared(player, world.Supply.position),
+                Mathf.Min(HorizontalDistanceSquared(player, world.Board.position), HorizontalDistanceSquared(player, world.Bowl.position)));
+            return distance <= nearest + .05f;
+        }
+
+        static float HorizontalDistanceSquared(Vector3 a, Vector3 b)
+        {
+            float x = a.x - b.x, z = a.z - b.z;
+            return x*x + z*z;
         }
 
         void SetStep(Step next)
@@ -164,6 +176,7 @@ namespace KitchenRumble.Pvp
                     {
                         SetStep(Step.Finished);
                         SetControls(false);
+                        world.PresentSalad();
                         KitchenAudio.PlayUiReady();
                     }
                     break;
