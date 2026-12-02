@@ -81,7 +81,7 @@ namespace KitchenRumble.Pvp
             Canvas.preWillRenderCanvases += AlignEventHeads;
         }
 
-        static KitchenEventDial MakeDial(Transform parent, string name, float size)
+        internal static KitchenEventDial MakeDial(Transform parent, string name, float size)
         {
             var dial = new GameObject(name, typeof(RectTransform), typeof(KitchenEventDial)).GetComponent<KitchenEventDial>();
             dial.rectTransform.SetParent(parent, false);
@@ -90,7 +90,7 @@ namespace KitchenRumble.Pvp
             return dial;
         }
 
-        static Text DialText(Transform parent, string name, Font font, int size, Vector2 position, Vector2 bounds)
+        internal static Text DialText(Transform parent, string name, Font font, int size, Vector2 position, Vector2 bounds)
         {
             var text = ScoreText(parent, name, "", font, size);
             text.rectTransform.anchoredPosition = position;
@@ -176,9 +176,13 @@ namespace KitchenRumble.Pvp
             if (extinguishDial.gameObject.activeSelf != visible) extinguishDial.gameObject.SetActive(visible);
             if (!visible) return;
             extinguishDial.SetFace(KitchenEventDial.Face.Extinguish, KitchenEventKind.None, Color.white, progress < 0 ? 1f : visibleDouse);
-            float t = Mathf.Clamp01((now - lastTapAt) / .16f);
+            ShakeDouseDial(extinguishDial.rectTransform, now - lastTapAt);
+        }
+
+        internal static void ShakeDouseDial(RectTransform rect, float secondsSinceTap)
+        {
+            float t = Mathf.Clamp01(secondsSinceTap / .16f);
             float kick = (1f-t) * (1f-t);
-            var rect = extinguishDial.rectTransform;
             rect.anchoredPosition = kick * new Vector2(Mathf.Cos(t*13.5f)*4f, Mathf.Sin(t*17f)*2.5f);
             rect.localRotation = Quaternion.Euler(0f,0f,-2f*kick*Mathf.Cos(t*13.5f));
         }

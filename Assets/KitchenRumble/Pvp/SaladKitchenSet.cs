@@ -46,7 +46,7 @@ namespace KitchenRumble.Pvp
             SupplyPoint = BoardPoint + Vector3.left * (table.extents.x - .64f);
             BowlPoint = BoardPoint + Vector3.right * (table.extents.x - .64f);
             Spawn = new Vector3(0, .28f, -table.extents.z - 1.8f);
-            CoachStart = new Vector3(-.2f, surface + .12f, .32f);
+            CoachStart = Spawn + new Vector3(-2.6f, .01f, 0);
         }
     }
 }

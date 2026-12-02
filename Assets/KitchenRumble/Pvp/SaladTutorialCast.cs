@@ -5,71 +5,123 @@ namespace KitchenRumble.Pvp
 {
     public sealed partial class SaladTutorialWorld
     {
+        PvpGame.TutorialWeapons playerWeapons, coachWeapons;
+        BoxCollider coachBody, playerBody;
+        bool coachCarried, coachThrown;
+        Vector3 tossStart, tossEnd;
+        float tossAge;
+        public ThirdPersonController Motor => motor;
+        internal PvpGame.TutorialWeapons Loadout => playerWeapons;
+        internal PvpGame.TutorialWeapons CoachLoadout => coachWeapons;
+        internal Bounds CoachBounds => coachBody.bounds;
+        internal Bounds PlayerBounds => playerBody.bounds;
+        internal bool CoachBusy => coachCarried || coachThrown;
+
         void BuildCharacters()
         {
-            // These are the same authored instances that PvpGame selects in the handoff scene.
-            // Returning to the lobby reloads that scene, restoring their original placements.
-            Transform tomato = null, bun = null;
+            Transform tomato = null;
             foreach (var candidate in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (candidate.gameObject.scene != gameObject.scene) continue;
                 switch (candidate.name)
                 {
                     case "Tomato": tomato = candidate; break;
-                    case "Bun": bun = candidate; break;
-                    case "Steak":
-                    case "Cheese": candidate.gameObject.SetActive(false); break;
+                    case "Bun": case "Steak": case "Cheese": candidate.gameObject.SetActive(false); break;
                 }
             }
-            if (tomato == null || bun == null) throw new InvalidOperationException("The teaching kitchen needs its scene Tomato and Bun.");
-            motor = tomato.GetComponent<ThirdPersonController>();
-            if (motor == null) throw new InvalidOperationException("The scene Tomato is missing its player controller.");
+            if (tomato == null || !tomato.TryGetComponent(out motor))
+                throw new InvalidOperationException("Teaching kitchen requires the scene Tomato player.");
+            foreach (var other in FindObjectsByType<ThirdPersonController>(FindObjectsSortMode.None))
+                if (other!=motor) other.gameObject.SetActive(false);
 
-            foreach (var controller in FindObjectsByType<ThirdPersonController>(FindObjectsSortMode.None))
-                if (controller != motor) controller.gameObject.SetActive(false);
-
-            tomato.SetParent(world, true);
-            tomato.localPosition = Spawn;
-            tomato.localRotation = Quaternion.identity;
-            tomato.name = "Tomato apprentice";
+            tomato.SetParent(world,true);
+            tomato.name="Tomato apprentice";
+            tomato.localPosition=Spawn;
+            tomato.localRotation=Quaternion.identity;
             tomato.gameObject.SetActive(true);
-            foreach (var weapon in tomato.GetComponentsInChildren<SideKnife>(true))
-                weapon.gameObject.SetActive(false);
+            motor.cameraTransform=view.transform;
+            motor.NetworkDriven=false;
+            motor.LocalView=true;
+            motor.cameraDistance=1.8f;
+            motor.Deform=1.32f;
+            motor.Recover=1.4f;
+            motor.enabled=true;
+            playerBody=tomato.GetComponent<BoxCollider>();
+            hand=Node("Held ingredient",tomato,playerBody.center+new Vector3(playerBody.size.x*.65f,0,.22f));
+            var scale=tomato.lossyScale;
+            hand.localScale=new Vector3(1/scale.x,1/scale.y,1/scale.z);
 
-            motor.cameraTransform = view.transform;
-            motor.NetworkDriven = false;
-            motor.LocalView = true;
-            motor.aimOffset = Vector3.up * .95f;
-            motor.cameraDistance = 2.8f;
-            motor.hoverAmplitude = .05f;
-            motor.moveSpeed = 3.6f;
-            motor.enabled = true;
-            tomato.GetComponent<FoodFace>()?.Refresh();
-            var playerBounds = tomato.GetComponent<BoxCollider>();
-            hand = Node("Held ingredient", tomato, playerBounds.center + new Vector3(playerBounds.size.x * .65f, 0, .22f));
-            // Held ingredients keep the same visual scale as on the board, independent of Tomato's FBX scale.
-            var scale = tomato.lossyScale;
-            hand.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z);
-
-            Coach = Node("Chef Bun", world, CoachStart);
-            Coach.rotation = Quaternion.identity;
-            bun.SetParent(Coach, true);
-            bun.localPosition = Vector3.zero;
-            bun.localRotation = Quaternion.identity;
-            bun.name = "Ingredient body";
-            bun.gameObject.SetActive(true);
-            var bunRenderer = bun.GetComponentInChildren<MeshRenderer>();
-            float width = Mathf.Max(bunRenderer.bounds.size.x, bunRenderer.bounds.size.z);
-            if (width > .01f) bun.localScale *= .92f / width;
-            var face = Coach.gameObject.AddComponent<FoodFace>();
-            face.Refresh();
-            var body = bun.GetComponentInChildren<MeshRenderer>().bounds;
-            coachArm = Node("Demo knife grip", Coach, new Vector3(-body.extents.x * .95f, body.center.y - Coach.position.y, .04f));
-            var knife = Model(assets.knife, coachArm, Vector3.zero, body.size.x * .58f, 0, true);
-            knife.localRotation = Quaternion.Euler(55, 0, -22);
-            Coach.localRotation = Quaternion.Euler(0, 180, 0);
-            coachTarget = Supply;
+            Coach=Node("Coach Lettuce",world,CoachStart);
+            var greens=Model(assets.lettuce,Coach,Vector3.zero,.9f,14);
+            greens.name="Ingredient body";
+            var leaves=greens.GetComponentsInChildren<MeshRenderer>();
+            Bounds box=leaves[0].bounds;
+            foreach (var leaf in leaves) box.Encapsulate(leaf.bounds);
+            coachBody=Coach.gameObject.AddComponent<BoxCollider>();
+            coachBody.isTrigger=true;
+            coachBody.center=Coach.InverseTransformPoint(box.center);
+            coachBody.size=new Vector3(.9f,box.size.y,.84f);
+            var pivots=tomato.GetComponentsInChildren<SideKnife>(true);
+            foreach(var source in pivots)
+            {
+                source.gameObject.SetActive(true);
+                source.enabled=true;
+                source.CanAttack=true;
+                foreach(var collider in source.GetComponentsInChildren<Collider>()) collider.enabled=false;
+                var copy=Instantiate(source.gameObject,Coach).GetComponent<SideKnife>();
+                copy.transform.localPosition=Vector3.Scale(source.transform.localPosition,scale);
+                copy.transform.localRotation=source.transform.localRotation;
+                copy.transform.localScale=Vector3.Scale(source.transform.localScale,scale);
+                copy.NetworkDriven=true;
+                copy.NetworkAttack=false;
+            }
+            Coach.gameObject.AddComponent<FoodFace>().Refresh();
+            var match=PvpSession.Instance.GetComponent<PvpGame>();
+            playerWeapons=new PvpGame.TutorialWeapons(match,tomato);
+            coachWeapons=new PvpGame.TutorialWeapons(match,Coach);
+            motor.GetComponent<FoodFace>()?.Refresh();
+            ResetCoach();
         }
 
+        internal void ResetCoach()
+        {
+            coachCarried=coachThrown=false;
+            Coach.SetParent(world,false);
+            Coach.SetLocalPositionAndRotation(CoachStart,Quaternion.Euler(0,180,0));
+        }
+
+        internal void LiftCoach()
+        {
+            coachCarried=true;
+            Coach.SetParent(hand,true);
+            Coach.position=playerBody.bounds.max+Vector3.up*.12f;
+        }
+
+        internal void TossCoach()
+        {
+            coachCarried=false;
+            coachThrown=true;
+            tossAge=0f;
+            tossStart=Coach.position;
+            tossEnd=world.TransformPoint(CoachStart);
+            Coach.SetParent(world,true);
+        }
+
+        void AnimateCoach()
+        {
+            if(coachCarried)return;
+            if(coachThrown)
+            {
+                tossAge+=Time.deltaTime;
+                float t=Mathf.Clamp01(tossAge/.72f);
+                Coach.position=Vector3.Lerp(tossStart,tossEnd,t)+Vector3.up*(2.3f*t*(1-t));
+                if(t>=1f)ResetCoach();
+                return;
+            }
+            Vector3 toward=PlayerPosition-Coach.position;
+            toward.y=0;
+            if(toward.sqrMagnitude>.002f)
+                Coach.rotation=Quaternion.RotateTowards(Coach.rotation,Quaternion.LookRotation(toward)*Quaternion.Euler(0,23,0),Time.deltaTime*270f);
+        }
     }
 }

@@ -63,10 +63,17 @@ namespace KitchenRumble.Pvp
 
         void PrepareWeapons(int slot)
         {
-            var actor = motors[slot].transform;
+            weaponMounts[slot] = CreateWeaponMounts(motors[slot].transform);
+            int seat = System.Array.IndexOf(session.State.roles, slot);
+            int initial = seat >= 0 ? session.WeaponOf(session.State.clients[seat]) : 0;
+            if (slot == local) selectedWeapon = initial;
+            SetWeapon(slot, initial);
+        }
+
+        static WeaponMount[] CreateWeaponMounts(Transform actor)
+        {
             var pivots = actor.GetComponentsInChildren<SideKnife>(true);
             var mounts = new WeaponMount[pivots.Length];
-            weaponMounts[slot] = mounts;
             for (int i = 0; i < pivots.Length; i++)
             {
                 var pivot = pivots[i];
@@ -83,10 +90,7 @@ namespace KitchenRumble.Pvp
                 mounts[i] = mount;
             }
 
-            int seat = System.Array.IndexOf(session.State.roles, slot);
-            int initial = seat >= 0 ? session.WeaponOf(session.State.clients[seat]) : 0;
-            if (slot == local) selectedWeapon = initial;
-            SetWeapon(slot, initial);
+            return mounts;
         }
 
         void DrawWeapon(int slot, bool visible)
@@ -97,6 +101,11 @@ namespace KitchenRumble.Pvp
             bool swapped = net.IsServer ? handsSwapped[slot] : world.actors[slot].handsSwapped;
             int skin = equippedWeapons[slot];
             var mounts = weaponMounts[slot];
+            PresentMounts(mounts, skin, motors[slot].transform, visible, swapping, swapped, age);
+        }
+
+        static void PresentMounts(WeaponMount[] mounts, int skin, Transform actor, bool visible, bool swapping, bool swapped, float age)
+        {
             for (int i = 0; i < mounts.Length; i++)
             {
                 var mount = mounts[i];
@@ -107,7 +116,7 @@ namespace KitchenRumble.Pvp
                     int opposite = mounts.Length == 2 ? 1-i : i;
                     var source = mounts[swapped ? opposite : i].pivot.transform;
                     var target = mounts[swapped ? i : opposite].pivot.transform;
-                    PoseInspectedWeapon(mount, skin, motors[slot].transform, source, target, swapping ? age : 0);
+                    PoseInspectedWeapon(mount, skin, actor, source, target, swapping ? age : 0);
                 }
                 else if (mount.inspectionArt != null && mount.inspectionArt.gameObject.activeSelf) mount.inspectionArt.gameObject.SetActive(false);
                 mount.Show(skin, visible && (mount.inspectionArt == null || !mount.inspectionArt.gameObject.activeSelf));

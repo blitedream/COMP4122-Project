@@ -5,8 +5,11 @@ namespace KitchenRumble.Pvp
 {
     public sealed partial class SaladTutorialWorld : MonoBehaviour
     {
-        Transform world, hand, supplyFood, boardFood, bowlFood, blade, coachArm;
-        Transform coachTarget;
+        Transform world, hand, supplyFood, boardFood, bowlFood, blade;
+        Rigidbody looseBody;
+        float looseAge;
+        bool holding;
+        public Transform LooseFood { get; private set; }
         ThirdPersonController motor;
         Camera view;
         Vector3 oldViewPosition;
@@ -147,12 +150,58 @@ namespace KitchenRumble.Pvp
         {
             inputEnabled=enabled;
             if (!enabled) motor.Halt();
+            foreach(var knife in world.GetComponentsInChildren<SideKnife>(true))knife.enabled=enabled;
             motor.enabled=enabled;
         }
 
-        public void CueCoach(Transform target)
+        internal void ResetFood()
         {
-            coachTarget=target;
+            ClearLoose();
+            ShowFood(SaladIngredient.Lettuce,SaladLocation.Hidden);
+            ShowFood(SaladIngredient.Tomato,SaladLocation.Hidden);
+            playerWeapons.Reset();
+            coachWeapons.Reset();
+            ResetCoach();
+        }
+
+        void ClearLoose()
+        {
+            if(looseBody==null)return;
+            LooseFood.SetParent(world,true);
+            looseBody.gameObject.SetActive(false);
+            Destroy(looseBody.gameObject);
+            looseBody=null;
+            LooseFood=null;
+        }
+
+        internal void DropPortion(SaladIngredient kind, Vector3 origin, Vector3 velocity)
+        {
+            ShowFood(kind,SaladLocation.Ground);
+            var root=Node("Loose "+kind,world,Vector3.zero);
+            root.position=origin;
+            var collider=root.gameObject.AddComponent<SphereCollider>();
+            collider.radius=.22f;
+            looseBody=root.gameObject.AddComponent<Rigidbody>();
+            looseBody.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+            looseBody.interpolation=RigidbodyInterpolation.Interpolate;
+            LooseFood=chopped[(int)kind]?cut[(int)kind]:whole[(int)kind];
+            looseAge=0f;
+            LooseFood.SetParent(root,false);
+            LooseFood.localPosition=Vector3.down*.18f;
+            LooseFood.localScale=Vector3.one*.75f;
+            Physics.IgnoreCollision(collider,playerBody);
+            looseBody.linearVelocity=velocity;
+        }
+
+        void TrackDrop()
+        {
+            if(looseBody==null)return;
+            looseAge+=Time.deltaTime;
+            if(world.InverseTransformPoint(looseBody.position).y > -.8f && looseAge < 14f)return;
+            // Recover a toss onto inaccessible scenery at the reachable produce tray.
+            looseBody.isKinematic=true;
+            looseBody.position=supplyFood.position+Vector3.up*.22f;
+            looseAge=0f;
         }
 
         public void PresentSalad()
@@ -176,22 +225,30 @@ namespace KitchenRumble.Pvp
 
         public void ShowFood(SaladIngredient ingredient, SaladLocation location)
         {
+            ClearLoose();
+            holding=location==SaladLocation.Hand;
             int slot=(int)ingredient;
             UpdateBoardPresentation(slot, location);
-            if (location==SaladLocation.Supply || location==SaladLocation.BoardWhole) chopped[slot]=false;
+            if (location==SaladLocation.Hidden || location==SaladLocation.BoardWhole) chopped[slot]=false;
             if (location==SaladLocation.BoardCut || location==SaladLocation.Bowl) chopped[slot]=true;
             if (location==SaladLocation.BoardWhole) showKnifeDemo=true;
-            else if(location!=SaladLocation.Supply || ingredient==SaladIngredient.Lettuce) showKnifeDemo=false;
+            else if(location!=SaladLocation.Hidden || ingredient==SaladIngredient.Lettuce) showKnifeDemo=false;
             bowlServing[slot].gameObject.SetActive(location==SaladLocation.Bowl);
             whole[slot].gameObject.SetActive(location!=SaladLocation.Bowl && !chopped[slot]);
             cut[slot].gameObject.SetActive(location!=SaladLocation.Bowl && chopped[slot]);
-            if(location==SaladLocation.Bowl) return;
+            if(location==SaladLocation.Hidden)
+            {
+                whole[slot].gameObject.SetActive(false);
+                cut[slot].gameObject.SetActive(false);
+                return;
+            }
+            if(location==SaladLocation.Bowl)return;
             var model=chopped[slot]?cut[slot]:whole[slot];
             Transform anchor;
             Vector3 offset=Vector3.zero;
             switch (location)
             {
-                case SaladLocation.Supply:
+                case SaladLocation.Ground:
                     anchor=supplyFood;
                     offset.x=slot==0?-.38f:.37f;
                     break;
@@ -214,20 +271,9 @@ namespace KitchenRumble.Pvp
             // Let the player explore the kitchen aisles; only recover a fall below the map.
             if (motor.transform.position.y < world.TransformPoint(Spawn).y - 4f) ResetPlayer();
             if (!inputEnabled) return;
-            if (coachTarget!=null)
-            {
-                var position=Coach.localPosition;
-                float mark = .40f + .50f * world.InverseTransformPoint(coachTarget.position).x;
-                position.x=Mathf.MoveTowards(position.x,mark,2.9f*Time.deltaTime);
-                position.y=CoachStart.y+Mathf.Sin(Time.time*3)*.034f;
-                Coach.localPosition=position;
-                Vector3 towards=PlayerPosition-Coach.position;
-                towards.y=0;
-                if (towards.sqrMagnitude>.001f)
-                    Coach.rotation=Quaternion.RotateTowards(Coach.rotation,Quaternion.LookRotation(towards),Time.deltaTime*180);
-            }
-            float gesture=showKnifeDemo?Mathf.Sin(Time.time*6)*37f:Mathf.Sin(Time.time*2.4f)*8f;
-            coachArm.localRotation=Quaternion.Euler(-16f+gesture,0,-10f);
+            AnimateCoach();
+            TrackDrop();
+            motor.CanUseDash=!holding && !coachCarried;
             AnimatePrepKnife();
         }
 

@@ -14,9 +14,9 @@ namespace KitchenRumble.Pvp
         FridgeDoors fridgeDoors;
         KitchenHazardArt hazardArt;
 
-        void LocateHazards()
+        internal static Bounds FindKitchenFloor(Vector3 tableCenter)
         {
-            if (kitchenFloor.size.x > 0f) return;
+            Bounds kitchenFloor = default;
             bool found = false;
             foreach (var renderer in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             {
@@ -29,7 +29,13 @@ namespace KitchenRumble.Pvp
                     break;
                 }
             }
-            if (!found) kitchenFloor = new Bounds(tableCenter - Vector3.up * 1.6f, new Vector3(15f, .03f, 15f));
+            return found ? kitchenFloor : new Bounds(tableCenter - Vector3.up * 1.6f, new Vector3(15f, .03f, 15f));
+        }
+
+        void LocateHazards()
+        {
+            if (kitchenFloor.size.x > 0f) return;
+            kitchenFloor = FindKitchenFloor(tableCenter);
             eventFridge = FindNamed("fridge_A");
             foreach (var doorController in FindObjectsByType<FridgeDoors>(FindObjectsSortMode.None))
             {

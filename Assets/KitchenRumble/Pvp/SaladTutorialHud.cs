@@ -12,12 +12,15 @@ namespace KitchenRumble.Pvp
         static readonly Color Muted = new Color32(119, 130, 108, 255);
         static readonly Vector2 TopLeft = new Vector2(0, 1);
         static readonly Vector2 BottomCenter = new Vector2(.5f, 0);
+        static readonly Vector2 TopRight = Vector2.one;
 
         SaladTutorial lesson;
         Canvas canvas;
         RectTransform canvasRect, ticket, coachPanel, finishPanel, marker;
         Font heading, body;
-        Text instruction, dialogue, prompt, portions;
+        Text instruction, dialogue, prompt, chapter, stepCount, portions;
+        RectTransform stepProgress;
+        int shownStep = -1;
         Image lettuceMark, tomatoMark;
 
         public void Bind(SaladTutorial owner)
@@ -25,7 +28,7 @@ namespace KitchenRumble.Pvp
             lesson = owner;
             if (canvas != null) return;
 
-            var root = new GameObject("Salad tutorial HUD", typeof(RectTransform), typeof(Canvas),
+            var root = new GameObject("Tutorial HUD", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
             root.transform.SetParent(transform, false);
             canvas = root.GetComponent<Canvas>();
@@ -48,41 +51,42 @@ namespace KitchenRumble.Pvp
 
         void BuildTicket()
         {
-            ticket = Swatch(canvasRect, "Recipe ticket", TopLeft, TopLeft, 18, -18, 236, 116, Paper).rectTransform;
-            Swatch(ticket, "Edge", TopLeft, TopLeft, 0, 0, 236, 5, Leaf);
-            Label(ticket, "Recipe", 14, -9, 169, 36, "Garden salad", 24, Ink, heading);
-            portions = Label(ticket, "Served portions", 186, -12, 36, 30, "", 19, Ink, heading, TextAnchor.MiddleRight);
-            Swatch(ticket, "Rule", TopLeft, TopLeft, 14, -47, 208, 1, Muted);
-            lettuceMark = IngredientRow("Lettuce", -55);
-            tomatoMark = IngredientRow("Tomato", -82);
+            ticket = Swatch(canvasRect, "Salad order", TopRight, TopRight, -18, -18, 188, 94, Ink).rectTransform;
+            var inner = Swatch(ticket, "Paper", TopLeft, TopLeft, 3, -3, 182, 88, Paper);
+            Label(inner.transform, "Order", 10, -2, 120, 26, "Garden salad", 21, Ink, heading);
+            portions = Label(inner.transform, "Portions", 132, -2, 39, 26, "", 18, Ink, heading, TextAnchor.MiddleRight);
+            Swatch(inner.transform, "Rule", TopLeft, TopLeft, 11, -31, 160, 1, Muted);
+            lettuceMark = IngredientRow(inner.transform, "Lettuce", -38);
+            tomatoMark = IngredientRow(inner.transform, "Tomato", -62);
         }
 
-        Image IngredientRow(string ingredient, float y)
+        Image IngredientRow(Transform parent, string ingredient, float y)
         {
-            var box = Swatch(ticket, ingredient + " box", TopLeft, TopLeft, 16, y - 4, 17, 17, Muted);
-            var fill = Swatch(box.transform, "Served", TopLeft, TopLeft, 2, -2, 13, 13, Paper);
-            Label(ticket, ingredient, 43, y, 156, 26, ingredient, 19, Ink, body);
+            var box = Swatch(parent, ingredient + " box", TopLeft, TopLeft, 12, y - 3, 15, 15, Ink);
+            var fill = Swatch(box.transform, "Portion", TopLeft, TopLeft, 2, -2, 11, 11, Paper);
+            Label(parent, ingredient, 35, y, 127, 22, ingredient, 18, Ink, body);
             return fill;
         }
 
         void BuildCoachPanel()
         {
-            Color green = new Color32(24, 49, 43, 244);
-            coachPanel = Swatch(canvasRect, "Chef guidance", Vector2.zero, Vector2.zero, 18, 18, 492, 142, green).rectTransform;
-            Swatch(coachPanel, "Edge", TopLeft, TopLeft, 0, 0, 5, 142, Leaf);
-            Label(coachPanel, "Speaker", 19, -9, 220, 21, "CHEF BUN", 16, Leaf, heading);
-            Label(coachPanel, "Menu shortcut", 344, -9, 130, 22, "[Esc]  Menu", 17, Paper, body, TextAnchor.MiddleRight);
-            instruction = Label(coachPanel, "Step", 18, -31, 456, 32, "", 27, Paper, heading);
-            dialogue = Label(coachPanel, "Chef line", 19, -63, 454, 45, "", 18, Color.white, body);
-            prompt = Label(coachPanel, "Action", 19, -110, 460, 24, "", 18, Gold, heading);
+            coachPanel = Swatch(canvasRect, "Coach guidance", Vector2.zero, Vector2.zero, 18, 18, 464, 153, Ink).rectTransform;
+            Swatch(coachPanel, "Paper", TopLeft, TopLeft, 3, -30, 458, 119, Paper);
+            chapter = Label(coachPanel, "Chapter", 13, -2, 348, 27, "", 17, Leaf, heading);
+            stepCount = Label(coachPanel, "Lesson step", 352, -2, 97, 27, "", 17, Paper, heading, TextAnchor.MiddleRight);
+            instruction = Label(coachPanel, "Objective", 14, -33, 436, 31, "", 26, Ink, heading);
+            dialogue = Label(coachPanel, "Coach line", 15, -64, 434, 43, "", 17, Ink, body);
+            var key = Swatch(coachPanel, "Control strip", TopLeft, TopLeft, 3, -111, 458, 38, new Color32(246, 222, 161, 255));
+            prompt = Label(key.transform, "Action", 12, -1, 433, 36, "", 19, Ink, heading);
+            stepProgress = Swatch(coachPanel, "Lesson progress", TopLeft, TopLeft, 0, -150, 0, 3, Gold).rectTransform;
         }
 
         void BuildFinishPanel()
         {
-            finishPanel = Swatch(canvasRect, "Salad served", BottomCenter, BottomCenter, 0, 22, 460, 160, Paper).rectTransform;
+            finishPanel = Swatch(canvasRect, "Tutorial complete", BottomCenter, BottomCenter, 0, 22, 460, 160, Paper).rectTransform;
             Swatch(finishPanel, "Edge", TopLeft, TopLeft, 0, 0, 460, 6, Leaf);
-            Label(finishPanel, "Result", 18, -14, 424, 48, "Salad served!", 37, Ink, heading, TextAnchor.MiddleCenter);
-            Label(finishPanel, "Dish", 20, -62, 420, 27, "Lettuce + tomato", 21, Ink, body, TextAnchor.MiddleCenter);
+            Label(finishPanel, "Result", 18, -14, 424, 48, "Training complete!", 37, Ink, heading, TextAnchor.MiddleCenter);
+            Label(finishPanel, "Dish", 20, -62, 420, 27, "In a match, serve all four burger ingredients for 1 credit.", 17, Ink, body, TextAnchor.MiddleCenter);
             AddAction("Replay lesson", 24, Gold, () => lesson.RestartLesson());
             AddAction("Main menu", 238, Color.white, () => lesson.ExitLesson());
             finishPanel.gameObject.SetActive(false);
@@ -127,16 +131,24 @@ namespace KitchenRumble.Pvp
             canvas.enabled = !lesson.Paused;
             if (!canvas.enabled) return;
             bool playing = !lesson.Complete;
-            ticket.gameObject.SetActive(playing);
+            ticket.gameObject.SetActive(playing && (lesson.Chapter == "Salad" || lesson.LettuceServed && !lesson.TomatoServed));
             coachPanel.gameObject.SetActive(playing);
             finishPanel.gameObject.SetActive(!playing);
             marker.gameObject.SetActive(playing && lesson.Target != null);
             if (!playing) return;
 
+            if (shownStep != lesson.StepNumber)
+            {
+                shownStep = lesson.StepNumber;
+                int total = Mathf.Max(1, lesson.StepCount);
+                chapter.text = "CHEF LETTUCE   /   " + lesson.Chapter;
+                stepCount.text = shownStep + " / " + total;
+                stepProgress.sizeDelta = new Vector2(coachPanel.rect.width * Mathf.Clamp01(shownStep / (float)total), 3f);
+            }
             int served = (lesson.LettuceServed ? 1 : 0) + (lesson.TomatoServed ? 1 : 0);
             portions.text = served == 0 ? "0/2" : served == 1 ? "1/2" : "2/2";
-            lettuceMark.color = lesson.LettuceServed ? Ink : Paper;
-            tomatoMark.color = lesson.TomatoServed ? Ink : Paper;
+            lettuceMark.color = lesson.LettuceServed ? new Color32(115, 169, 65, 255) : Paper;
+            tomatoMark.color = lesson.TomatoServed ? new Color32(223, 74, 54, 255) : Paper;
             instruction.text = lesson.Instruction;
             dialogue.text = lesson.CoachLine;
             prompt.text = lesson.Prompt;
@@ -158,7 +170,10 @@ namespace KitchenRumble.Pvp
             float ratio = Mathf.Max(Mathf.Abs(offset.x) / extents.x, Mathf.Abs(offset.y) / extents.y);
             bool offscreen = ratio > 1f || viewport.z <= 0;
             if (offscreen) offset = ratio > .001f ? offset / ratio : Vector2.down * extents.y;
-            marker.anchoredPosition = center + offset;
+            var position = center + offset;
+            if (position.x < coachPanel.anchoredPosition.x + coachPanel.rect.width + 15f)
+                position.y = Mathf.Max(position.y, coachPanel.anchoredPosition.y + coachPanel.rect.height + 13f);
+            marker.anchoredPosition = position;
             marker.localRotation = offscreen
                 ? Quaternion.Euler(0, 0, Vector2.SignedAngle(Vector2.down, offset))
                 : Quaternion.identity;
