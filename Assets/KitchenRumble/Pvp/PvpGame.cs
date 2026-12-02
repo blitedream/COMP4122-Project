@@ -13,7 +13,7 @@ public sealed partial class PvpGame : MonoBehaviour {
  [Serializable] public class InputFrame {public Vector2 move;public float yaw;public bool jump,shift,attack,interact,drop,throwWeapon;public uint sequence;public int weapon,extinguishTaps;}
  [Serializable] public class ActorFrame {public Vector3 position,scale;public Quaternion rotation;public float knife;public int respawns,weapon;public long dash,jump,land;public float landImpact;}
  [Serializable] public class FoodFrame {public FoodState state;public Vector3 position;}
- [Serializable] public class WorldFrame {public PlayerState[] players;public ActorFrame[] actors;public WeaponThrowFrame[] weaponThrows;public FoodFrame[] foods;public int winner=-1;public bool over;public double time,roundEnds;public KitchenEventState kitchenEvent;public FireFrame fire;public BinEventFrame binEvent;public string[] feedback;public int testStage;}
+ [Serializable] public class WorldFrame {public PlayerState[] players;public ActorFrame[] actors;public WeaponThrowFrame[] weaponThrows;public FoodFrame[] foods;public int winner=-1;public bool over;public double time,roundEnds;public KitchenEventState kitchenEvent;public FireFrame fire;public BinEventFrame binEvent,stoveBinEvent;public Vector3 stoveBinHome;public string[] feedback;public int testStage;}
  PvpSession session; NetworkManager net; PvpAssets assets;
  ThirdPersonController[] motors=new ThirdPersonController[4]; SideKnife[] knives=new SideKnife[4];
  readonly InputFrame[] inputs={new InputFrame(),new InputFrame(),new InputFrame(),new InputFrame()};
@@ -117,8 +117,7 @@ public sealed partial class PvpGame : MonoBehaviour {
    torch=fire.GetComponent<CheeseTorch>();
    if(torch==null)torch=fire.gameObject.AddComponent<CheeseTorch>();
    torch.Bind();
-   var service=FindNamed("Torch service");
-   stations[2]=service!=null?service.position:fire.position;
+   stations[2]=torch.WorkPoint;
   }
   else if(matchSmoke){stations[2]=spawn[0]+new Vector3(2f,.8f,0f);Debug.LogWarning("[PVP] MATCH SMOKE torch fallback");}
   else Debug.LogError("[PVP] 场景里没有叫 fire 的喷灯");
@@ -338,7 +337,7 @@ public sealed partial class PvpGame : MonoBehaviour {
   if(kind==1 && id==0 && rules.Players[slot].held<0){ReleaseFinishedOven();return;}
   bool ok=false;switch(kind){case 0:ok=rules.Pickup(slot,id);break;case 1:ok=rules.Players[slot].held>=0?rules.PutOnStation(slot,id,Time.timeAsDouble):rules.TakeFromStation(slot,id,Time.timeAsDouble);break;case 2:ok=rules.PutOnPlate(slot,id);break;case 3:ok=!IsBinGrabbed(id)&&rules.LiftPlayer(slot,id,Time.timeAsDouble);if(ok){carriedArcs.Remove(id);var box=motors[id].GetComponent<BoxCollider>();if(box!=null)box.enabled=false;}break;}feedback[slot]=ok?"Done":kind<0?"Move closer to food / station / your plate":"Cannot use: check hands, recipe, cooking time or plate owner";if(ok&&session.State.bots[slot]){if(kind==0){aiPickups++;if(rules.Foods[id].cooked)aiCookedTakes++;}if(kind==1){aiCooking++;if(rules.Players[slot].held>=0)aiCookedTakes++;}if(kind==2)aiPlates++;}
  if(ok)Debug.Log("[PVP] INTERACT slot="+slot+" kind="+kind+" id="+id);}
- void Publish(){world=new WorldFrame{players=session.Rules.Players,weaponThrows=weaponThrows,winner=session.Rules.Winner,over=session.Rules.MatchOver,roundEnds=session.Rules.RoundEnds,kitchenEvent=session.Rules.CurrentEvent,fire=panFireFrame,binEvent=roamingBin,time=Time.timeAsDouble,feedback=feedback,testStage=testStage,actors=new ActorFrame[4],foods=session.Rules.Foods.Values.Select(f=>new FoodFrame{state=f,position=foodPositions.TryGetValue(f.id,out var p)?p:Vector3.zero}).ToArray()};for(int i=0;i<4;i++)world.actors[i]=new ActorFrame{position=motors[i].transform.position,rotation=motors[i].transform.rotation,scale=motors[i].VisualScale,knife=knives[i].TotalDegrees,respawns=respawns[i],dash=motors[i].DashSerial,jump=motors[i].JumpSerial,land=motors[i].LandSerial,landImpact=motors[i].LastLandImpact,weapon=equippedWeapons[i]};foreach(var id in session.State.clients)if(id!=net.LocalClientId)Send(WorldMessage,id,world);}
+ void Publish(){world=new WorldFrame{players=session.Rules.Players,weaponThrows=weaponThrows,winner=session.Rules.Winner,over=session.Rules.MatchOver,roundEnds=session.Rules.RoundEnds,kitchenEvent=session.Rules.CurrentEvent,fire=panFireFrame,binEvent=bins[0].frame,stoveBinEvent=bins[1].frame,stoveBinHome=bins[1].home,time=Time.timeAsDouble,feedback=feedback,testStage=testStage,actors=new ActorFrame[4],foods=session.Rules.Foods.Values.Select(f=>new FoodFrame{state=f,position=foodPositions.TryGetValue(f.id,out var p)?p:Vector3.zero}).ToArray()};for(int i=0;i<4;i++)world.actors[i]=new ActorFrame{position=motors[i].transform.position,rotation=motors[i].transform.rotation,scale=motors[i].VisualScale,knife=knives[i].TotalDegrees,respawns=respawns[i],dash=motors[i].DashSerial,jump=motors[i].JumpSerial,land=motors[i].LandSerial,landImpact=motors[i].LastLandImpact,weapon=equippedWeapons[i]};foreach(var id in session.State.clients)if(id!=net.LocalClientId)Send(WorldMessage,id,world);}
  void ReceiveWorld(ulong sender,FastBufferReader reader){if(net.IsServer||sender!=NetworkManager.ServerClientId||!bound)return;reader.ReadValueSafe(out string json);world=JsonUtility.FromJson<WorldFrame>(json);snapshotReceivedAt=Time.timeAsDouble;for(int i=0;i<4;i++){var a=world.actors[i];netScale[i]=a.scale.sqrMagnitude>0.0001f?a.scale:Vector3.one;if(i!=local)motors[i].transform.SetPositionAndRotation(a.position,a.rotation);else if(world.players[i].respawnAt>0){motors[i].Halt();motors[i].Locked=true;motors[i].transform.SetPositionAndRotation(a.position,a.rotation);}else if(world.players[i].stunUntil>world.time){motors[i].Locked=true;motors[i].ShowStun=true;motors[i].transform.SetPositionAndRotation(a.position,a.rotation);}else if(respawns[i]!=a.respawns){respawns[i]=a.respawns;motors[i].Respawn(a.position);}else if(Vector3.Distance(a.position,motors[i].transform.position)>1.2f)motors[i].transform.position=a.position;SetWeapon(i,a.weapon);knives[i].SetVisual(a.knife);}}
  void Send<T>(string name,ulong id,T value){if(net.ShutdownInProgress||net.CustomMessagingManager==null)return;var json=JsonUtility.ToJson(value);using(var w=new FastBufferWriter(FastBufferWriter.GetWriteSize(json),Allocator.Temp)){w.WriteValueSafe(json);net.CustomMessagingManager.SendNamedMessage(name,id,w,NetworkDelivery.ReliableFragmentedSequenced);}}
  float DashReach(int a,int b){float Radius(int i){var box=motors[i].GetComponent<BoxCollider>();return box!=null?Mathf.Max(box.size.x,box.size.z)*.5f:.4f;}return Radius(a)+Radius(b)+.3f;}
@@ -389,8 +388,7 @@ public sealed partial class PvpGame : MonoBehaviour {
  {
   int id=session.Rules.ReleaseFinishedTorch(Time.timeAsDouble);
   if(id<0)return;
-  // Return the finished cheese to the service side of the cabinet.
-  DropTorch(id,stations[2]+Vector3.up*.35f,tableCenter-stations[2]);
+  DropTorch(id,CheeseHover(),tableCenter-stations[2]);
  }
  void DropTorch(int id,Vector3 p,Vector3 away){away.y=0f;if(away.sqrMagnitude<.0001f)away=Vector3.forward;away.Normalize();foodPositions[id]=p;foodPops[id]=away*.45f;if(groundBodies.TryGetValue(id,out var body))ApplyPop(id,body);}
  void PlaceTorchFood(){if(session.Rules==null)return;foreach(var f in session.Rules.Foods.Values){if(f.location!=Location.Torch)continue;Vector3 hover=CheeseHover();foodPositions[f.id]=hover;if(foodObjects.TryGetValue(f.id,out var obj))obj.transform.position=hover;if(groundBodies.TryGetValue(f.id,out var body)){body.isKinematic=true;body.detectCollisions=false;body.position=hover;}}}

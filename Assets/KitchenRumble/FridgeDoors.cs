@@ -20,6 +20,7 @@ namespace KitchenRumble
         Transform bottom;
         Quaternion topClosed;
         Quaternion bottomClosed;
+        bool frozen;
         int phase;
         float phaseTime;
 
@@ -33,9 +34,20 @@ namespace KitchenRumble
                 bottomClosed = bottom.localRotation;
         }
 
+        public void SetFrozen(bool value)
+        {
+            if (frozen == value) return;
+            frozen = value;
+            if (!value) return;
+            if (top != null) top.localRotation = topClosed;
+            if (bottom != null) bottom.localRotation = bottomClosed;
+            phase = 0;
+            phaseTime = 0f;
+        }
+
         void Update()
         {
-            if (top == null || bottom == null)
+            if (frozen || top == null || bottom == null)
                 return;
 
             phaseTime += Time.deltaTime;

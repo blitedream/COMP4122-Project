@@ -5,8 +5,6 @@ namespace KitchenRumble.Pvp
 {
     public sealed partial class PvpGame
     {
-        Vector3 binBase;
-        Bounds binMouth;
         Transform kitchenRoof;
         const float BinHeight = 1.12f;
         const float BinReach = 1.3f;
@@ -16,35 +14,49 @@ namespace KitchenRumble.Pvp
             Physics.SyncTransforms();
             SetRoofVisible(true);
             var placed = FindNamed("TrashCan");
+            var original=bins[0];
             if (placed != null && MeshBounds(placed.gameObject, out var box))
             {
-                binModel = placed;
-                binBase = new Vector3(box.center.x, box.min.y, box.center.z);
-                binMouth = new Bounds(box.center + Vector3.up * (box.size.y * .08f),
-                    Vector3.Scale(box.size, new Vector3(.62f, .72f, .62f)));
-                if (placed.GetComponentInChildren<Collider>() == null) AddTrashShell(placed, box);
+                original.model=placed;
+                original.home=new Vector3(box.center.x,box.min.y,box.center.z);
+                original.homeMouth=new Bounds(box.center+Vector3.up*(box.size.y*.08f),
+                    Vector3.Scale(box.size,new Vector3(.62f,.72f,.62f)));
+                if(placed.GetComponentInChildren<Collider>()==null) AddTrashShell(placed,box);
             }
-            else BuildFallbackBin();
-            var marker = new GameObject("Bin interaction").transform;
-            marker.position = new Vector3(binBase.x, binMouth.max.y + .65f, binBase.z);
-            Label(marker, "BIN  [E / Q]", Vector3.zero, .17f, Color.white);
-            binMarker = marker;
-            binHomeBase = binBase;
-            binHomeMouth = binMouth;
-            binHomeModel = binModel.position;
-            binHomeMarker = marker.position;
+            else BuildFallbackBin(original);
+
+            // Copy the authored prop and its hollow collision shell before attaching either label.
+            LocateHazards();
+            var stove=bins[1];
+            stove.home=FindStoveBinSite(original);
+            Vector3 offset=stove.home-original.home;
+            stove.homeMouth=original.homeMouth;
+            stove.homeMouth.center+=offset;
+            stove.model=Instantiate(original.model,original.model.parent);
+            stove.model.name="Stove TrashCan";
+            stove.model.position=original.model.position+offset;
+            foreach(var fixture in bins)
+            {
+                fixture.mouth=fixture.homeMouth;
+                fixture.modelOrigin=fixture.model.position;
+                fixture.marker=new GameObject("Bin interaction").transform;
+                fixture.markerOrigin=new Vector3(fixture.home.x,fixture.mouth.max.y+.65f,fixture.home.z);
+                fixture.marker.position=fixture.markerOrigin;
+                Label(fixture.marker,"BIN  [E / Q]",Vector3.zero,.17f,Color.white);
+            }
+            Physics.SyncTransforms();
             if(net.IsServer && System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-pvpArenaTest")>=0)
                 StartCoroutine(CheckBinFixture());
         }
 
-        void BuildFallbackBin()
+        void BuildFallbackBin(ArenaBin fixture)
         {
-            binBase = FindBinSite();
-            binMouth = new Bounds(binBase + Vector3.up * (BinHeight * .5f),
+            fixture.home = FindBinSite();
+            fixture.homeMouth = new Bounds(fixture.home + Vector3.up * (BinHeight * .5f),
                 new Vector3(.82f, BinHeight + .12f, .82f));
             var bin = new GameObject("Green wheelie bin").transform;
-            binModel = bin;
-            bin.position = binBase;
+            fixture.model = bin;
+            bin.position = fixture.home;
             var body=Resources.Load<Material>("WheelieBin/MouldedGreen");
             var lip=Resources.Load<Material>("WheelieBin/RaisedEdges");
             var interior=Resources.Load<Material>("WheelieBin/BinInterior");
@@ -162,6 +174,32 @@ namespace KitchenRumble.Pvp
             return fallback;
         }
 
+        Vector3 FindStoveBinSite(ArenaBin original)
+        {
+            var pan=stationSpots[1];
+            var toward=Vector3.ProjectOnPlane(tableCenter-pan,Vector3.up).normalized;
+            Vector3 side=Vector3.Cross(Vector3.up,toward);
+            var best=original.home;
+            float bestScore=float.PositiveInfinity;
+            // Look for a clear floor footprint beside the cooktop, leaving its direct approach free.
+            for(float x=kitchenFloor.min.x+.65f;x<kitchenFloor.max.x-.65f;x+=BinStep)
+            for(float z=kitchenFloor.min.z+.65f;z<kitchenFloor.max.z-.65f;z+=BinStep)
+            {
+                Vector3 feet=new Vector3(x,original.home.y,z);
+                Vector3 fromPan=Vector3.ProjectOnPlane(feet-pan,Vector3.up);
+                float score=fromPan.sqrMagnitude
+                    + Mathf.Pow(Mathf.Max(0,1.8f-Mathf.Abs(Vector3.Dot(fromPan,side))),2)*5f
+                    + Mathf.Pow(Mathf.Max(0,1.4f-Vector3.Dot(fromPan,toward)),2)*3f;
+                if(score>=bestScore || (feet-original.home).sqrMagnitude<9f || !BinFits(feet))continue;
+                bool supported=false;
+                foreach(var hit in Physics.RaycastAll(feet+Vector3.up*.4f,Vector3.down,.85f,~0,QueryTriggerInteraction.Ignore))
+                    if(hit.normal.y>.8f && IsBinWall(hit.collider)){supported=true;break;}
+                if(!supported)continue;
+                bestScore=score;best=feet;
+            }
+            return float.IsPositiveInfinity(bestScore)?FindBinSite():best;
+        }
+
         void SetRoofVisible(bool visible)
         {
             if (kitchenRoof == null) kitchenRoof = FindNamed("Kitchen roof");
@@ -170,44 +208,70 @@ namespace KitchenRumble.Pvp
 
         bool InBin(Vector3 position)
         {
-            return binMouth.Contains(position);
+            foreach(var bin in bins)
+                if(bin.model!=null && bin.mouth.Contains(position))return true;
+            return false;
+        }
+
+        ArenaBin NearestBin(Vector3 position, bool forPlayer)
+        {
+            ArenaBin nearest=null;
+            float best=float.PositiveInfinity;
+            foreach(var bin in bins)
+            {
+                if(bin.model==null || forPlayer && bin.frame.returning)continue;
+                float distance=(position-bin.mouth.ClosestPoint(position)).sqrMagnitude;
+                if(distance<best){best=distance;nearest=bin;}
+            }
+            return nearest;
         }
 
         bool TryBinDeposit(int slot)
         {
             var rules=session.Rules;
-            var p=rules.Players[slot];
-            if(p.respawnAt>0 || rules.IsStunned(slot,Time.timeAsDouble) || (p.held<0 && p.carry<0))return false;
-            Vector3 pos = motors[slot].transform.position;
-            Vector3 d = pos - binMouth.ClosestPoint(pos);
-            if(pos.y<binBase.y-.35f || pos.y>binMouth.max.y+.55f || d.x*d.x+d.z*d.z>BinReach*BinReach)return false;
-            if(p.held>=0)
+            var player=rules.Players[slot];
+            if(player.respawnAt>0 || rules.IsStunned(slot,Time.timeAsDouble) || (player.held<0 && player.carry<0))return false;
+            Vector3 pos=motors[slot].transform.position;
+            var bin=NearestBin(pos,player.carry>=0);
+            if(bin==null)return false;
+            Vector3 d=pos-bin.mouth.ClosestPoint(pos);
+            if(pos.y<bin.mouth.min.y-.6f || pos.y>bin.mouth.max.y+.55f || d.x*d.x+d.z*d.z>BinReach*BinReach)return false;
+            if(player.held>=0)
             {
-                if(!rules.LoseFood(p.held))return false;
+                if(!rules.LoseFood(player.held))return false;
                 feedback[slot]="Food discarded";
             }
             else
             {
-                if(!SendToBin(p.carry))return false;
+                if(!SendToBin(player.carry,bin))return false;
                 feedback[slot]="Opponent binned";
             }
             return true;
         }
 
-        bool SendToBin(int target)
+        bool SendToBin(int target,ArenaBin bin)
         {
-            if(!session.Rules.BinPlayer(target,Time.timeAsDouble))return false;
-            if (roamingBin.active)
+            if(bin.frame.returning || !session.Rules.BinPlayer(target,Time.timeAsDouble))return false;
+            if(bin.frame.active)
             {
-                roamingBin.meals++;
-                roamingBin.swallowedAt = Time.timeAsDouble;
+                bin.frame.meals++;
+                bin.frame.swallowedAt=Time.timeAsDouble;
             }
-            motors[target].Respawn(binMouth.center);
+            motors[target].Respawn(bin.mouth.center);
             motors[target].Halt();
-            motors[target].Locked=true;contacts[target].Clear();
+            motors[target].Locked=true;
+            contacts[target].Clear();
             carriedArcs.Remove(target);
-            feedback[target]="Respawning in 5s";
+            feedback[target]="";
             return true;
+        }
+
+        static bool TouchingBin(Bounds mouth,ThirdPersonController motor,bool includeBody)
+        {
+            if(mouth.Contains(motor.transform.position))return true;
+            if(!includeBody)return false;
+            var body=motor.GetComponent<BoxCollider>();
+            return body.enabled && mouth.Intersects(body.bounds);
         }
 
         bool UpdateBinPlayer(int slot)
@@ -222,17 +286,22 @@ namespace KitchenRumble.Pvp
                     motors[slot].Locked=false;respawns[slot]++;
                     feedback[slot]="Back in the kitchen";
                 }
-                else feedback[slot]="Respawning in "+Mathf.CeilToInt((float)(player.respawnAt-Time.timeAsDouble))+"s";
                 return true;
             }
-            if (player.carriedBy >= 0) return false;
-            // The roaming bin moves the victim through a visible scoop and toss before disposal.
-            if (roamingBin.active) return IsBinGrabbed(slot);
-            var motor = motors[slot];
-            var body = motor.GetComponent<BoxCollider>();
-            if (InBin(motor.transform.position) || (motor.Thrown && body.enabled && binMouth.Intersects(body.bounds)))
-                return SendToBin(slot);
-            if (motor.Thrown && !motor.Airborne) motor.ClearThrown();
+            if(player.carriedBy>=0)return false;
+            if(IsBinGrabbed(slot))return true;
+            var motor=motors[slot];
+            foreach(var bin in bins)
+            {
+                if(bin.model==null || bin.Walking)continue;
+                if(bin.mustExit[slot])
+                {
+                    if(!TouchingBin(bin.mouth,motor,true))bin.mustExit[slot]=false;
+                    continue;
+                }
+                if(TouchingBin(bin.mouth,motor,motor.Thrown))return SendToBin(slot,bin);
+            }
+            if(motor.Thrown && !motor.Airborne)motor.ClearThrown();
             return false;
         }
     }

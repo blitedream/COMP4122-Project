@@ -11,6 +11,7 @@ namespace KitchenRumble.Pvp
         Bounds kitchenFloor;
         Vector3 spillEdge, spillCenter, spillDirection;
         Transform eventFridge;
+        FridgeDoors fridgeDoors;
         KitchenHazardArt hazardArt;
 
         void LocateHazards()
@@ -30,6 +31,12 @@ namespace KitchenRumble.Pvp
             }
             if (!found) kitchenFloor = new Bounds(tableCenter - Vector3.up * 1.6f, new Vector3(15f, .03f, 15f));
             eventFridge = FindNamed("fridge_A");
+            foreach (var doorController in FindObjectsByType<FridgeDoors>(FindObjectsSortMode.None))
+            {
+                if (!doorController.isActiveAndEnabled) continue;
+                fridgeDoors = doorController;
+                break;
+            }
             Vector3 basin = sink != null ? sink.BowlPoint : stationSpots[3];
             spillDirection = Vector3.ProjectOnPlane(tableCenter - basin, Vector3.up).normalized;
             if (spillDirection.sqrMagnitude < .01f) spillDirection = Vector3.forward;
@@ -51,6 +58,7 @@ namespace KitchenRumble.Pvp
                 {
                     LocateHazards();
                     activeHazard = kind;
+                    if (kind == KitchenEventKind.Ice && fridgeDoors != null) fridgeDoors.SetFrozen(true);
                     if (kind != KitchenEventKind.HauntedBin && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
                     {
                         var root = new GameObject(kind + " kitchen effects");
@@ -104,9 +112,16 @@ namespace KitchenRumble.Pvp
                 if (body == null || body.isKinematic || !session.Rules.Foods.TryGetValue(pair.Key, out var food) || food.location != Location.Ground) continue;
                 if (activeHazard == KitchenEventKind.LowGravity)
                 {
-                    if (body.useGravity) body.AddForce(-Physics.gravity * .21f, ForceMode.Acceleration);
+                    if (body.useGravity)
+                    {
+                        float scale = ThirdPersonController.LowGravityScale(body.linearVelocity.y);
+                        body.AddForce(Physics.gravity * (scale - 1f), ForceMode.Acceleration);
+                    }
                     continue;
                 }
+                var bin = NearestBin(body.position,false);
+                if (bin == null || !bin.frame.active) continue;
+                var binMouth = bin.mouth;
                 Vector3 mouth = new Vector3(binMouth.center.x, binMouth.max.y + .2f, binMouth.center.z);
                 Vector3 pull = mouth - body.position;
                 float radius = Vector3.ProjectOnPlane(pull, Vector3.up).magnitude;
@@ -132,6 +147,7 @@ namespace KitchenRumble.Pvp
         {
             activeHazard = KitchenEventKind.None;
             if (sink != null) sink.SetFrozen(false);
+            if (fridgeDoors != null) fridgeDoors.SetFrozen(false);
             if (hazardArt != null)
             {
                 hazardArt.gameObject.SetActive(false);

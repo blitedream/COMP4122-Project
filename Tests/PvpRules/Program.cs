@@ -117,10 +117,10 @@ class Program
    int second=rules.RegisterWeaponHit(0,3);rules.Pickup(0,second);
    Check(!rules.PutOnStation(0,4,65)&&rules.Players[0].held==second,"frozen basin refuses a new tomato");
    rules.Tick(65);rules.Tick(75);
-   Check(rules.Foods[tomato].readyAt==92 && rules.ReleaseFinishedSink(77)<0,"frost pauses washing once");
-   rules.Tick(80);
-   Check(rules.PutOnStation(0,4,80)&&rules.ReleaseFinishedSink(91.99)<0,"thawed sink accepts new food and resumes old wash");
-   Check(rules.ReleaseFinishedSink(92)==tomato&&rules.Foods[tomato].cooked,"washed tomato emerges after remaining time");
+   Check(rules.Foods[tomato].readyAt==102 && rules.ReleaseFinishedSink(77)<0,"frost pauses washing once");
+   rules.Tick(90);
+   Check(rules.PutOnStation(0,4,90)&&rules.ReleaseFinishedSink(101.99)<0,"thawed sink accepts new food and resumes old wash");
+   Check(rules.ReleaseFinishedSink(102)==tomato&&rules.Foods[tomato].cooked,"washed tomato emerges after remaining time");
    return;
   }
   throw new Exception("No seeded ice event available");
@@ -144,21 +144,21 @@ class Program
   Check(rules.ScorchPanContents()==-1&&rules.Foods[meat].charred&&!rules.Foods[meat].cooked&&rules.Stations[1].food<0,"ejection is single and leaves an unusable patty");
   int raw=rules.RegisterWeaponHit(0,1);
   Check(rules.Pickup(0,raw)&&!rules.PutOnStation(0,1,64)&&rules.DropHeld(0)==raw,"hot pan refuses a new patty");
-  rules.Tick(81);
-  Check(rules.Pickup(0,meat)&&!rules.PutOnPlate(0,0)&&!rules.PutOnStation(0,1,81)&&rules.DropHeld(0)==meat,"charred patty persists and cannot be served or recooked");
-  Check(rules.Pickup(0,raw)&&rules.PutOnStation(0,1,81),"skillet resumes normal service");
+  rules.Tick(90);
+  Check(rules.Pickup(0,meat)&&!rules.PutOnPlate(0,0)&&!rules.PutOnStation(0,1,90)&&rules.DropHeld(0)==meat,"charred patty persists and cannot be served or recooked");
+  Check(rules.Pickup(0,raw)&&rules.PutOnStation(0,1,90),"skillet resumes normal service");
  }
  static void CheckEventSchedule()
  {
   var seen=new System.Collections.Generic.HashSet<KitchenEventKind>();
   Check(MatchRules.WarningRemaining(0,0)==0,"no warning before the host starts the clock");
-  foreach (int start in new[]{60,120,180})
+  foreach (int start in new[]{60,120,180,240})
   {
    Check(MatchRules.WarningRemaining(300,start-15.001)==0,"quiet before the warning");
    Check(MatchRules.WarningRemaining(300,start-15)==15 && MatchRules.WarningRemaining(300,start-.5)==.5,"15-second warning follows the match clock");
    Check(MatchRules.WarningRemaining(300,start)==0,"warning ends as the event begins");
   }
-  Check(MatchRules.WarningRemaining(300,225)==0 && MatchRules.WarningRemaining(300,285)==0,"no warning for an unscheduled event");
+  Check(MatchRules.WarningRemaining(300,285)==0,"no warning for an unscheduled event");
   for(int seed=0;seed<6;seed++)
   {
    var rules=new MatchRules(new RulesConfig(),new Random(seed));
@@ -167,16 +167,17 @@ class Program
    rules.Start();rules.Tick(10);rules.Tick(69.999);
    Check(rules.CurrentEvent.kind==KitchenEventKind.None && rules.RoundEnds==310,"quiet opening minute after control begins");
    var picked=new System.Collections.Generic.HashSet<KitchenEventKind>();
-   for(int i=1;i<=3;i++)
+   for(int i=1;i<=4;i++)
    {
     double start=10+i*60;
     rules.Tick(start);var e=rules.CurrentEvent;
-    Check(e.ordinal==i && e.endsAt==start+MatchRules.EventDuration && e.kind!=KitchenEventKind.None && picked.Add(e.kind),"one distinct event per scheduled minute");
+    Check(e.ordinal==i && e.endsAt==start+30 && e.kind!=KitchenEventKind.None && picked.Add(e.kind),"one distinct event per scheduled minute");
     seen.Add(e.kind);
     rules.Tick(e.endsAt-.01);Check(rules.CurrentEvent.kind==e.kind,"event stable through last countdown second");
     rules.Tick(e.endsAt);Check(rules.CurrentEvent.kind==KitchenEventKind.None,"event clears exactly at deadline");
    }
-   rules.Tick(250);rules.Tick(309.999);Check(rules.CurrentEvent.kind==KitchenEventKind.None&&!rules.MatchOver,"quiet final minute");
+   Check(picked.Count==4,"four different events per round");
+   rules.Tick(280);rules.Tick(309.999);Check(rules.CurrentEvent.kind==KitchenEventKind.None&&!rules.MatchOver,"quiet final thirty seconds");
    rules.Tick(310);Check(rules.MatchOver&&rules.CurrentEvent.kind==KitchenEventKind.None,"no event at results");
   }
   Check(seen.Count==5,"all five kitchen events can be drawn");

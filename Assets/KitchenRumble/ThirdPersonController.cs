@@ -128,6 +128,7 @@ namespace KitchenRumble
         public bool IsAirborne => airborne;
         // Match events supply temporary conditions without overwriting the character's tuning.
         public bool LowGravity { get; set; }
+        public static float LowGravityScale(float verticalSpeed) => verticalSpeed > 0f ? .72f : .60f;
         public bool OnIce { get; set; }
         public float SinkFloatLevel { get; set; } = float.NaN;
         public bool OnFire { get; set; }
@@ -407,7 +408,7 @@ namespace KitchenRumble
             Vector3 velocity = HorizontalVelocity(dt) + KitchenCurrent;
             if (airborne)
             {
-                float downwardAcceleration = gravity * (LowGravity ? .79f : 1f);
+                float downwardAcceleration = gravity * (LowGravity ? LowGravityScale(hoverVelocity) : 1f);
                 hoverVelocity -= downwardAcceleration * dt;
                 if (airborne && (dropToDash || charging))
                 {

@@ -12,6 +12,8 @@ namespace KitchenRumble.Pvp
         ParticleSystem flame;
         bool spraying;
         bool posed;
+        const float NozzleReach = 0.62f;
+        public Vector3 WorkPoint { get; private set; }
 
         public Vector3 CheesePoint
         {
@@ -21,7 +23,7 @@ namespace KitchenRumble.Pvp
                 float t = Time.time;
                 float bob = Mathf.Sin(t * 1.65f) * 0.07f + Mathf.Sin(t * 0.73f) * 0.035f;
                 float sway = Mathf.Sin(t * 0.95f) * 0.04f;
-                return nozzle.position + nozzle.forward * 0.62f + Vector3.up * bob + nozzle.right * sway;
+                return nozzle.position + nozzle.forward * NozzleReach + Vector3.up * bob + nozzle.right * sway;
             }
         }
 
@@ -45,6 +47,7 @@ namespace KitchenRumble.Pvp
             }
             foreach (var animator in GetComponentsInChildren<Animator>(true)) animator.enabled = false;
             mouth = FindMouth();
+            WorkPoint = mouth.position + mouth.forward * NozzleReach;
             if (flame == null) flame = BuildFlame();
             SetSpraying(false);
         }

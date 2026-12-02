@@ -63,8 +63,9 @@ namespace KitchenRumble.Pvp
         readonly bool[] competitors = { true, true, true, true };
         int nextFood;
         public const double RoundSeconds = 300;
-        public const int EventDuration = 20;
-        const int EventCount = 3;
+        public const int EventDuration = 30;
+        public const int RespawnSeconds = 5;
+        const int EventCount = 4;
         public const int WarningSeconds = 15;
 
         // The public clock reveals when to warn. The host's draw stays private until the event begins.
@@ -95,7 +96,7 @@ namespace KitchenRumble.Pvp
             float sink = settings.sinkSeconds > 0f ? settings.sinkSeconds : 20f;
             config = new RulesConfig { hitsToDrop = settings.hitsToDrop, ovenSeconds = settings.ovenSeconds, panSeconds = settings.panSeconds, torchSeconds = torch, sinkSeconds = sink };
             for (int i = 0; i < 4; i++) Players[i] = new PlayerState { id = i, ingredient = (Ingredient)i };
-            // Only the host draws the three slots. Seats, frame rate and network retries never reroll them.
+            // Only the host draws the event slots. Seats, frame rate and network retries never reroll them.
             var random = eventRandom ?? new Random(Guid.NewGuid().GetHashCode());
             for (int i = 0; i < EventCount; i++)
             {
@@ -326,7 +327,7 @@ namespace KitchenRumble.Pvp
             if (!Active(player) || double.IsNaN(now) || double.IsInfinity(now)) return false;
             FallOut(player);
             Players[player].hits = 0;
-            Players[player].respawnAt = now + 5;
+            Players[player].respawnAt = now + RespawnSeconds;
             return true;
         }
         public bool ReturnFromBin(int player, double now)

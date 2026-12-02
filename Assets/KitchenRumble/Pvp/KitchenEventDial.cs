@@ -6,7 +6,7 @@ namespace KitchenRumble.Pvp
     // Coordinates are in a 100-unit dial. Twelve o'clock is the origin of both sweeps.
     public sealed class KitchenEventDial : MaskableGraphic
     {
-        public enum Face { Idle, Warning, Event, Extinguish }
+        public enum Face { Idle, Warning, Event, Extinguish, Respawn }
         Face face;
         KitchenEventKind kind;
         float progress;
@@ -78,6 +78,7 @@ namespace KitchenRumble.Pvp
                 return;
             }
             for (int i=0; i<12; i++) Stroke(v,Bearing(i*30)*32,Bearing(i*30)*34,1.6f,Cream);
+            if (face == Face.Respawn) return;
             if (face == Face.Idle)
             {
                 Stroke(v,center,new Vector2(0,18),3.5f,Cream);

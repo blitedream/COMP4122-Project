@@ -15,8 +15,8 @@ namespace KitchenRumble.Pvp
             var held=rules.CompleteKnifeTurn(carrier,1,new int[0]); // use normal cut accounting
             for(int turn=2;held.Count==0 && turn<=session.settings.hitsToDrop+2;turn++)
                 held=rules.CompleteKnifeTurn(carrier,turn,new[]{victim});
-            Vector3 approach=binBase+Vector3.back;
-            Debug.Log("[PVP] BIN SITE base="+binBase+" plate="+tableCenter+" spawn="+spawn[0]);
+            Vector3 approach=bins[0].home+Vector3.back;
+            Debug.Log("[PVP] BIN SITE base="+bins[0].home+" plate="+tableCenter+" spawn="+spawn[0]);
             if(held.Count!=1 || !rules.Pickup(carrier,held[0])){ArenaFail("create held food");yield break;}
             motors[carrier].Respawn(approach);
             Interact(carrier);

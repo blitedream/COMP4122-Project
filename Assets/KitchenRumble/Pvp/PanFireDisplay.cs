@@ -40,15 +40,26 @@ namespace KitchenRumble.Pvp
                 {
                     p = plumes[i] = new Plume();
                     p.ball = Shape("Airborne fireball", PrimitiveType.Sphere, magma);
-                    p.square = Shape("Burning checker tile", PrimitiveType.Quad, bed);
-                    p.square.localScale = Vector3.one * .99f;
-                    p.square.rotation = Quaternion.Euler(90,0,0);
+                    p.square = new GameObject("Burning patch").transform;
+                    p.square.SetParent(transform,false);
+                    p.square.gameObject.SetActive(false);
+                    float tileWidth = PvpGame.FirePatchWidth*.5f;
+                    for (int z=0; z<2; z++)
+                    for (int x=0; x<2; x++)
+                    {
+                        var tile = Shape("Burning checker tile", PrimitiveType.Quad, bed);
+                        tile.SetParent(p.square,false);
+                        tile.localRotation = Quaternion.Euler(90,0,0);
+                        tile.localScale = Vector3.one * (tileWidth*.99f);
+                        tile.localPosition = new Vector3(x-.5f,0,z-.5f)*tileWidth;
+                        tile.gameObject.SetActive(true);
+                    }
                     p.tail = Flames(p.ball, .18f, .48f, 38, false);
                     var tailMain = p.tail.main;
                     tailMain.startLifetime = new ParticleSystem.MinMaxCurve(.12f,.22f);
                     var tailEmission = p.tail.emission;
                     tailEmission.rateOverDistance = 9f;
-                    p.flames = Flames(p.square, .45f, .44f, 22, true);
+                    p.flames = Flames(p.square, .45f, .46f, 67, true);
                 }
                 if (p.serial != c.serial)
                 {
@@ -114,7 +125,7 @@ namespace KitchenRumble.Pvp
             main.startLifetime=new ParticleSystem.MinMaxCurve(.35f,.62f);
             main.startSize=new ParticleSystem.MinMaxCurve(size*.53f,size);
             var shape=ps.shape;shape.shapeType=box?ParticleSystemShapeType.Box:ParticleSystemShapeType.Sphere;
-            shape.radius=radius;shape.scale=box?new Vector3(.93f,.04f,.93f):Vector3.one;
+            shape.radius=radius;shape.scale=box?new Vector3(PvpGame.FirePatchWidth-.1f,.04f,PvpGame.FirePatchWidth-.1f):Vector3.one;
             var velocity=ps.velocityOverLifetime;velocity.enabled=true;velocity.space=ParticleSystemSimulationSpace.World;
             velocity.y=1.18f;velocity.x=0;velocity.z=0;
             var grad=new Gradient();

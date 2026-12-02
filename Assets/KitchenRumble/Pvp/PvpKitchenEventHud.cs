@@ -7,8 +7,9 @@ namespace KitchenRumble.Pvp
     {
         const float CalloutLifetime = 2.4f;
         RectTransform eventLayer;
-        KitchenEventDial eventDial, extinguishDial;
-        Text eventTitle, eventClock, warningBanner, extinguishCount;
+        KitchenEventDial eventDial, extinguishDial, respawnDial;
+        Text eventTitle, eventClock, warningBanner, extinguishCount, respawnNumber;
+        int lastRespawnSecond;
         int previousTaps = -1;
         float lastTapAt = -10f;
         KitchenEventDial.Face lastFace;
@@ -59,6 +60,12 @@ namespace KitchenRumble.Pvp
             extinguishCount = DialText(qte, "Taps", font, 15, Vector2.down*18, new Vector2(60,20));
             DialText(qte, "Extinguish action", font, 23, Vector2.down*57, new Vector2(240,32)).text = "Tap H to put out fire";
             qte.gameObject.SetActive(false);
+
+            respawnDial = MakeDial(eventLayer, "Respawn countdown", 104);
+            var dial = respawnDial.rectTransform;
+            respawnNumber = DialText(dial, "Seconds", font, 45, Vector2.zero, new Vector2(66, 58));
+            DialText(dial, "Respawn caption", font, 23, Vector2.down * 66, new Vector2(180, 32)).text = "Respawning";
+            dial.gameObject.SetActive(false);
             for (int i = 0; i < eventHeads.Length; i++)
             {
                 var label = ScoreText(eventLayer, "Event above P" + (i+1), "", font, i == local ? 30 : 24);
@@ -131,15 +138,32 @@ namespace KitchenRumble.Pvp
             }
             displayedEvent = kind;
 
+            var player = net.IsServer ? session.Rules.Players[local] : world.players[local];
+            float remaining = (float)(player.respawnAt - WeaponPresentationTime);
+            bool respawning = player.respawnAt > 0 && remaining > 0;
+            if (respawnDial.gameObject.activeSelf != respawning) respawnDial.gameObject.SetActive(respawning);
+            if (respawning)
+            {
+                int second = Mathf.Clamp(Mathf.CeilToInt(remaining), 1, MatchRules.RespawnSeconds);
+                if (lastRespawnSecond != second) respawnNumber.text = second.ToString();
+                lastRespawnSecond = second;
+                respawnDial.SetFace(KitchenEventDial.Face.Respawn, KitchenEventKind.None, WarningGold, remaining / MatchRules.RespawnSeconds);
+            }
             int taps = LocalFireTaps;
-            bool announce = face == KitchenEventDial.Face.Warning && warning >= MatchRules.WarningSeconds - 2.8f && taps < 0;
+            bool announce = !respawning && face == KitchenEventDial.Face.Warning && warning >= MatchRules.WarningSeconds - 2.8f && taps < 0;
             if (warningBanner.gameObject.activeSelf != announce) warningBanner.gameObject.SetActive(announce);
             if (announce)
             {
                 string message = "Kitchen event in " + seconds + "s";
                 if (warningBanner.text != message) warningBanner.text = message;
             }
-            DrawExtinguishPrompt(taps);
+            if (respawning)
+            {
+                previousTaps = -1;
+                lastTapAt = -10f;
+                if (extinguishDial.gameObject.activeSelf) extinguishDial.gameObject.SetActive(false);
+            }
+            else DrawExtinguishPrompt(taps);
         }
 
         void DrawExtinguishPrompt(int taps)

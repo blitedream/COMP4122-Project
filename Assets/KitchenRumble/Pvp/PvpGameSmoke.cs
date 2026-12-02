@@ -7,7 +7,26 @@ public sealed partial class PvpGame {
  int testStage;float stageAt,smokeStarted;int smokeKind, sampleFood;float nextTestAction;bool smokeDone;
  float nextDiagnostic;
  Vector3[] initialSmoke=new Vector3[4];
- void SmokeInput(InputFrame input){if(!matchSmoke)return;int stage=net.IsServer?testStage:world?.testStage??0;input.move=stage==1?new Vector2(.35f,0):Vector2.zero;input.yaw=0;input.jump=false;input.shift=stage==8;input.attack=stage==2;queuedInteract|=(stage==3||stage==4||stage==6||stage==10)&&local==1&&Time.unscaledTime>nextTestAction;input.interact=queuedInteract;if(input.interact)nextTestAction=Time.unscaledTime+.35f;}
+ void SmokeInput(InputFrame input){
+  if(!matchSmoke)return;
+  int stage=net.IsServer?testStage:world?.testStage??0;
+  input.move=stage==1?new Vector2(.35f,0):Vector2.zero;
+  input.yaw=0;input.jump=false;input.shift=stage==8;input.attack=stage==2;
+  bool use=stage==3||stage==4||stage==6||stage==10;
+  if(stage==11&&local==1&&torch!=null&&world!=null){
+   // Approach what the player sees, without consulting the interaction target.
+   Vector3 nozzle=torch.CheesePoint;
+   Vector3 aisle=Vector3.ProjectOnPlane(tableCenter-nozzle,Vector3.up).normalized;
+   Vector3 offset=Vector3.ProjectOnPlane(nozzle+aisle*.55f-world.actors[local].position,Vector3.up);
+   input.yaw=motors[local].ViewYaw;
+   Vector3 toward=Quaternion.Euler(0,-input.yaw,0)*offset;
+   input.move=Vector2.ClampMagnitude(new Vector2(toward.x,toward.z),1f);
+   use=offset.magnitude<.27f;
+   if(use)input.move=Vector2.zero;
+  }
+  queuedInteract|=use&&local==1&&Time.unscaledTime>nextTestAction;
+  input.interact=queuedInteract;if(input.interact)nextTestAction=Time.unscaledTime+.35f;
+ }
  void SmokeTick(){if(!matchSmoke||smokeDone)return;if(Time.realtimeSinceStartup>160){Debug.LogError("[PVP] MATCH SMOKE FAIL timeout stage="+testStage+" local="+local);smokeDone=true;Application.Quit(3);return;}if(!bound)return;
  if(world!=null&&world.over){
   if(world.winner!=1 || world.players[1].burgers!=1 || world.players[1].plate.Any(filled=>filled)){
@@ -38,10 +57,26 @@ public sealed partial class PvpGame {
   switch(food.ingredient){
    case Ingredient.Bun: stand=ovenMouth+ovenFront*.8f+Vector3.up*.35f; break;
    case Ingredient.Patty: stand=stations[1]+Vector3.forward*.8f+Vector3.up*.35f; break;
-   case Ingredient.Cheese: stand=stations[2]; break;
+   case Ingredient.Cheese: Stage(11);return;
    default: stand=sink.BowlPoint+sink.Front*.45f; break;
   }
   Teleport(1,stand);Stage(4);
+ }
+ else if(testStage==11){
+  if(session.Rules.Stations[2].food==sampleFood&&session.Rules.Players[1].held<0){
+   Vector3 nozzle=torch.CheesePoint;
+   Vector3 gap=motors[1].transform.position-nozzle;
+   float flat=new Vector2(gap.x,gap.z).magnitude;
+   if(flat>1.1f||Mathf.Abs(gap.y)>InteractionHeight||Vector3.Distance(nozzle,stations[2])>.5f){
+    Debug.LogError("[PVP] MATCH SMOKE FAIL torch visual and reachable interaction diverge: "+gap);
+    Application.Quit(5);return;
+   }
+   Debug.Log("[PVP] CHEESE placed from aisle by client: flat="+flat+" height="+Mathf.Abs(gap.y));
+   Stage(5);
+  }else if(age>15f){
+   Debug.LogError("[PVP] MATCH SMOKE FAIL cannot walk to visible torch and cook cut cheese");
+   Application.Quit(5);return;
+  }
  }
  else if(testStage==4&&session.Rules.Stations[smokeKind].food==sampleFood&&session.Rules.Players[1].held<0){Debug.Log("[PVP] COOKING started kind="+smokeKind);Stage(5);}
  else if(testStage==5 && session.Rules.Foods.TryGetValue(sampleFood,out var cooked) && cooked.cooked && cooked.location==Location.Ground){

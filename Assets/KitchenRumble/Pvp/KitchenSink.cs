@@ -120,6 +120,8 @@ namespace KitchenRumble.Pvp
 
         Bounds MeshBox()
         {
+            // The authored sink also parents the adjacent counters, fridge and wall cabinets.
+            if (TryGetComponent<MeshRenderer>(out var housing)) return housing.bounds;
             Bounds box = default;
             bool any = false;
             foreach (var renderer in GetComponentsInChildren<Renderer>(true))

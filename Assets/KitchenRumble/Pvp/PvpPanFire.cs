@@ -6,11 +6,13 @@ namespace KitchenRumble.Pvp
 {
     public sealed partial class PvpGame
     {
-        const int FireStreams = 14;
+        const int MaxFirePatches = 4;
         const int DouseTaps = 10;
         const float FlameLifetime = 3f;
         const float FireCellSize = 1f; // Each 2m KayKit floor module is a 2 by 2 checkerboard.
 
+        public const float FirePatchWidth = 2f * FireCellSize;
+        // One snapshot entry controls a single fireball and its entire 2x2 ground footprint.
         [Serializable] public struct FireCell
         {
             public int serial;
@@ -29,7 +31,7 @@ namespace KitchenRumble.Pvp
         readonly List<Vector2Int> fireDeck = new List<Vector2Int>();
         readonly double[] safeFromFireUntil = new double[4], botDouseAt = new double[4];
         static readonly Vector2Int[] FireNeighbours = {Vector2Int.left, Vector2Int.up, Vector2Int.right, Vector2Int.down};
-        int flameSerial, fireCount;
+        int flameSerial;
         double nextFireLaunch;
         Vector3 fireGridOrigin;
         PanFireDisplay fireDisplay;
@@ -76,12 +78,16 @@ namespace KitchenRumble.Pvp
                         Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
                     if (Array.Exists(colliders, StaticObstacle)) continue;
                     legalFireCells.Add(tile);
-                    fireDeck.Add(tile);
+
                 }
+                foreach (var corner in legalFireCells)
+                    if (legalFireCells.Contains(corner + Vector2Int.right)
+                        && legalFireCells.Contains(corner + Vector2Int.up)
+                        && legalFireCells.Contains(corner + Vector2Int.one))
+                        fireDeck.Add(corner);
             }
-            fireCount = 0;
             nextFireLaunch = now;
-            panFireFrame.cells = new FireCell[FireStreams];
+            panFireFrame.cells = new FireCell[MaxFirePatches];
             int patty = session.Rules.ScorchPanContents();
             if (patty >= 0)
             {
@@ -94,61 +100,85 @@ namespace KitchenRumble.Pvp
         }
 
         Vector3 FirePosition(Vector2Int tile) => fireGridOrigin + new Vector3(tile.x * FireCellSize, 0, tile.y * FireCellSize);
-        Vector2Int FireTile(Vector3 p) => new Vector2Int(Mathf.RoundToInt((p.x-fireGridOrigin.x)/FireCellSize), Mathf.RoundToInt((p.z-fireGridOrigin.z)/FireCellSize));
+        Vector3 PatchCenter(Vector2Int corner) => FirePosition(corner) + new Vector3(.5f,0,.5f) * FireCellSize;
+        Vector2Int PatchCorner(Vector3 center) => new Vector2Int(Mathf.RoundToInt((center.x-fireGridOrigin.x)/FireCellSize-.5f),
+            Mathf.RoundToInt((center.z-fireGridOrigin.z)/FireCellSize-.5f));
 
-        bool ReservedForFire(Vector2Int tile)
+        bool PatchAvailable(Vector2Int corner, bool landing)
         {
-            for (int i = 0; i < fireCount; i++)
+            if (!legalFireCells.Contains(corner) || !legalFireCells.Contains(corner+Vector2Int.right)
+                || !legalFireCells.Contains(corner+Vector2Int.up) || !legalFireCells.Contains(corner+Vector2Int.one)) return false;
+            foreach (var patch in panFireFrame.cells)
             {
-                var c = panFireFrame.cells[i];
-                if (c.serial != 0 && FireTile(c.center) == tile) return true;
+                if (patch.serial == 0) continue;
+                var separation = PatchCorner(patch.center) - corner;
+                if (Mathf.Abs(separation.x) < 2 && Mathf.Abs(separation.y) < 2) return false;
+                // Give freshly scattered patches room to develop independent fronts.
+                if (landing && separation.sqrMagnitude < 20) return false;
+            }
+            return true;
+        }
+
+        bool FindLanding(out Vector2Int selected)
+        {
+            selected = default;
+            if (fireDeck.Count == 0) return false;
+            int first = UnityEngine.Random.Range(0,fireDeck.Count);
+            for (int i=0; i<fireDeck.Count; i++)
+            {
+                var corner = fireDeck[(first+i)%fireDeck.Count];
+                if (!PatchAvailable(corner,true)) continue;
+                selected = corner;
+                return true;
             }
             return false;
         }
 
+        bool FindSpread(Vector2Int origin, out Vector2Int selected)
+        {
+            selected = default;
+            int count = 0;
+            foreach (var normal in FireNeighbours)
+            {
+                var tangent = new Vector2Int(-normal.y,normal.x);
+                for (int offset=-1; offset<=1; offset++)
+                {
+                    // The new patch shares one or two edges with the old footprint.
+                    var corner = origin + normal*2 + tangent*offset;
+                    if (!PatchAvailable(corner,false)) continue;
+                    if (UnityEngine.Random.Range(0,++count) == 0) selected = corner;
+                }
+            }
+            return count > 0;
+        }
+
         void AdvanceFireCells(double now)
         {
-            var cells = panFireFrame.cells;
-            if (fireCount < FireStreams && now >= nextFireLaunch && fireDeck.Count > 0)
+            var patches = panFireFrame.cells;
+            for (int i=0; i<patches.Length; i++)
             {
-                var pan = fryingPan != null ? fryingPan.position : stationSpots[1];
-                int batch = Mathf.Min(UnityEngine.Random.Range(2,4), FireStreams - fireCount);
-                for (int n = 0; n < batch; n++)
-                {
-                    // Spread landing sites across the accessible aisles.
-                    for (int k = 0; k < 24; k++)
-                    {
-                        var candidate = fireDeck[UnityEngine.Random.Range(0,fireDeck.Count)];
-                        if (ReservedForFire(candidate)) continue;
-                        var point = FirePosition(candidate);
-                        bool tooClose = false;
-                        for (int j = 0; j < fireCount; j++)
-                            if (cells[j].serial != 0 && (cells[j].center - point).sqrMagnitude < 3.8f) tooClose = true;
-                        if (tooClose) continue;
-                        double launch = now + .10*n;
-                        double lands = launch + Mathf.Lerp(.85f,1.4f,Vector3.Distance(pan,point)/17f);
-                        cells[fireCount++] = new FireCell { serial = ++flameSerial, source = pan + Vector3.up*.19f, center = point,
-                            launch = launch, lands = lands, expires = lands + FlameLifetime };
-                        break;
-                    }
-                }
-                nextFireLaunch = now + UnityEngine.Random.Range(1.0f,1.55f);
+                var previous = patches[i];
+                if (previous.serial == 0 || now < previous.expires) continue;
+                patches[i] = FindSpread(PatchCorner(previous.center), out var next)
+                    ? new FireCell {serial=++flameSerial, source=previous.center, center=PatchCenter(next),
+                        launch=now, lands=now, expires=now+FlameLifetime}
+                    : default;
             }
-            for (int i = 0; i < fireCount; i++)
+            if (now < nextFireLaunch) return;
+            var pan = fryingPan != null ? fryingPan.position : stationSpots[1];
+            int salvo = UnityEngine.Random.Range(1,3);
+            for (int i=0; i<patches.Length && salvo>0; i++)
             {
-                var c = cells[i];
-                if (c.serial == 0 || now < c.expires) continue;
-                Vector2Int origin = FireTile(c.center);
-                int options = 0;
-                Vector2Int selected = default;
-                foreach (var d in FireNeighbours)
-                {
-                    var tile = origin + d;
-                    if (legalFireCells.Contains(tile) && !ReservedForFire(tile) && UnityEngine.Random.Range(0, ++options) == 0) selected = tile;
-                }
-                cells[i] = options == 0 ? default : new FireCell {serial=++flameSerial, center=FirePosition(selected),
-                    source=c.center, launch=now, lands=now, expires=now+FlameLifetime};
+                if (patches[i].serial != 0) continue;
+                if (!FindLanding(out var corner)) break;
+                var center = PatchCenter(corner);
+                double launch = now + UnityEngine.Random.Range(.03f,.22f);
+                double lands = launch + Mathf.Lerp(.85f,1.4f,Vector3.Distance(pan,center)/17f);
+                patches[i] = new FireCell {serial=++flameSerial, source=pan+Vector3.up*.19f, center=center,
+                    launch=launch, lands=lands, expires=lands+FlameLifetime};
+                salvo--;
             }
+            nextFireLaunch = now + UnityEngine.Random.Range(.9f,1.3f);
         }
 
         void UpdatePlayerBurns(double now)
@@ -173,8 +203,8 @@ namespace KitchenRumble.Pvp
                 foreach (var c in panFireFrame.cells)
                 {
                     if (c.serial == 0 || now < c.lands || now >= c.expires) continue;
-                    if (Mathf.Abs(body.center.x-c.center.x) >= FireCellSize*.5f+body.extents.x ||
-                        Mathf.Abs(body.center.z-c.center.z) >= FireCellSize*.5f+body.extents.z) continue;
+                    if (Mathf.Abs(body.center.x-c.center.x) >= FirePatchWidth*.5f+body.extents.x ||
+                        Mathf.Abs(body.center.z-c.center.z) >= FirePatchWidth*.5f+body.extents.z) continue;
                     panFireFrame.taps[i] = 0;
                     botDouseAt[i] = now + .65;
                     break;
