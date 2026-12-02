@@ -52,8 +52,9 @@ Shader "KitchenRumble/Cel"
    HLSLPROGRAM
    #pragma vertex Vert
    #pragma fragment Frag
+   #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+   #include "KitchenCelLighting.hlsl"
    TEXTURE2D(_BaseMap);
    SAMPLER(sampler_BaseMap);
    CBUFFER_START(UnityPerMaterial)
@@ -80,12 +81,7 @@ Shader "KitchenRumble/Cel"
     half4 albedo=SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv)*_BaseColor;
     clip(albedo.a-_Cutoff);
     half3 n=normalize(i.normalWS)*IS_FRONT_VFACE(facing,1,-1);
-    Light light=GetMainLight();
-    half3 toView=normalize(GetWorldSpaceViewDir(i.positionWS));
-    half ndl=lerp(dot(n,light.direction),dot(n,toView),saturate(_PortraitLight));
-    half lit=step(.02,ndl);
-    half3 color=albedo.rgb*lerp(half3(.52,.49,.45),1,lit);
-    return half4(saturate(color),1);
+    return half4(KitchenCelColor(albedo.rgb,n,i.positionWS,_PortraitLight),1);
    }
    ENDHLSL
   }

@@ -10,6 +10,44 @@ namespace KitchenRumble.Pvp
     public sealed partial class PvpSession
     {
         const string RoleMessage = "pvp/choose-role";
+        const string WeaponMessage = "pvp/choose-weapon";
+        readonly Dictionary<ulong, int> lobbyWeapons = new Dictionary<ulong, int>();
+        public int PreferredWeapon { get; private set; }
+
+        public int WeaponOf(ulong client)
+        {
+            int seat = Array.IndexOf(State.clients, client);
+            return seat >= 0 && State.weapons != null && seat < State.weapons.Length && PvpWeaponCatalog.IsValid(State.weapons[seat])
+                ? State.weapons[seat] : 0;
+        }
+
+        public void ChooseWeapon(int weapon)
+        {
+            if (State.running || State.aborted || !PvpWeaponCatalog.IsValid(weapon)) return;
+            PreferredWeapon = weapon;
+            if (!manager.IsListening) return;
+            if (manager.IsServer) { SetLobbyWeapon(manager.LocalClientId, weapon); return; }
+            using (var writer = new FastBufferWriter(1, Allocator.Temp))
+            {
+                writer.WriteValueSafe((byte)weapon);
+                manager.CustomMessagingManager.SendNamedMessage(WeaponMessage, NetworkManager.ServerClientId, writer, NetworkDelivery.ReliableSequenced);
+            }
+        }
+
+        void ReceiveWeapon(ulong sender, FastBufferReader reader)
+        {
+            if (!manager.IsServer || !reader.TryBeginRead(1)) return;
+            reader.ReadValueSafe(out byte weapon);
+            SetLobbyWeapon(sender, weapon);
+        }
+
+        void SetLobbyWeapon(ulong client, int weapon)
+        {
+            if (State.running || State.aborted || !readiness.ContainsKey(client) || !PvpWeaponCatalog.IsValid(weapon) || WeaponOf(client) == weapon) return;
+            lobbyWeapons[client] = weapon;
+            readiness[client] = client == manager.LocalClientId || autoReady;
+            Publish();
+        }
         readonly Dictionary<ulong, int> requestedRoles = new Dictionary<ulong, int>();
         readonly Dictionary<ulong, int> assignedRoles = new Dictionary<ulong, int>();
         readonly Dictionary<ulong, ulong> swapOffers = new Dictionary<ulong, ulong>();

@@ -24,8 +24,17 @@ namespace KitchenRumble.Pvp
         public Ingredient ingredient;
         public bool cooked;
         public Location location;
+        public double cookingStartedAt;
         public double readyAt;
         public double poppedAt;
+
+        public float PanProgress(double now)
+        {
+            if (cooked) return 1f;
+            if (location != Location.Pan) return 0f;
+            double duration = readyAt - cookingStartedAt;
+            return duration <= 0 ? 1f : (float)Math.Max(0, Math.Min(1, (now - cookingStartedAt) / duration));
+        }
     }
     [Serializable] public sealed class StationState
     {
@@ -153,7 +162,7 @@ namespace KitchenRumble.Pvp
             if (!Active(player) || double.IsNaN(now) || double.IsInfinity(now) || !Stations.TryGetValue(stationId, out var station) || station.food >= 0 || !Foods.TryGetValue(Players[player].held, out var f) || f.cooked || f.ingredient != station.accepts) return false;
             Players[player].held = -1; f.holder = -1; f.station = stationId;
             if (f.ingredient == Ingredient.Bun) { f.location = Location.Oven; f.readyAt = now + config.ovenSeconds; }
-            else if (f.ingredient == Ingredient.Patty) { f.location = Location.Pan; f.readyAt = now + config.panSeconds; }
+            else if (f.ingredient == Ingredient.Patty) { f.location = Location.Pan; f.cookingStartedAt = now; f.readyAt = now + config.panSeconds; }
             else if (f.ingredient == Ingredient.Cheese) { f.location = Location.Torch; f.readyAt = now + config.torchSeconds; }
             else { f.location = Location.Sink; f.readyAt = now + config.sinkSeconds; }
             station.food = f.id; return true;

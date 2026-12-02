@@ -3868,6 +3868,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c2a4458b2f2eedb44927cf3f4e2bf922, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1654635665}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c2a4458b2f2eedb44927cf3f4e2bf922, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1654635666}
   m_SourcePrefab: {fileID: 100100000, guid: c2a4458b2f2eedb44927cf3f4e2bf922, type: 3}
 --- !u!4 &804922574 stripped
 Transform:
@@ -9397,6 +9400,20 @@ MonoBehaviour:
   yawAngle: 34
   frequency: 0.45
   minCenterY: 3.9
+--- !u!114 &1654635666
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1654635655}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66b4e8c6641a41eb9fc44588a15373ad, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  oilShader: {fileID: 4800000, guid: e8c2a08801824cb88caf1b064e9ef40c, type: 3}
+  smokeMaterial: {fileID: 2100000, guid: 991b9275abb350045bf637f6169028e3, type: 2}
 --- !u!4 &1659939475 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: cce47abd252f7494a9c8f857526e61ea, type: 3}

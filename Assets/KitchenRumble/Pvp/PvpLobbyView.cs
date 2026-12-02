@@ -93,10 +93,16 @@ namespace KitchenRumble.Pvp
             float y = (fieldH + buttonH * 3f + gap * 3f) * 0.5f - fieldH * 0.5f;
             Park(address.GetComponent<RectTransform>(), new Vector2(width, fieldH), y);
             var tutorial = MakeButton(transform, "Salad Tutorial Button", "SALAD TUTORIAL", 0f);
-            Park(tutorial.GetComponent<RectTransform>(), new Vector2(width, fieldH), y);
-            Paint(tutorial, new Color(.79f, .94f, .56f));
+            Paint(tutorial, new Color(.83f, .95f, .61f));
             var tutorialLabel = tutorial.GetComponentInChildren<Text>();
             tutorialLabel.fontSize = 46;
+            // LobbyTilt projects each vertex inside the label rectangle, including the outline.
+            // Give this longer title enough space before applying the same tilt as the other entries.
+            float tutorialWidth = Mathf.Max(width, Mathf.Ceil(tutorialLabel.preferredWidth) + 52f);
+            Park(tutorial.GetComponent<RectTransform>(), new Vector2(tutorialWidth, fieldH), y);
+            var tutorialOutline = tutorialLabel.GetComponent<Outline>();
+            tutorialOutline.effectColor = new Color32(27, 37, 26, 255);
+            tutorialOutline.effectDistance = new Vector2(3.5f, -3.5f);
             Tilt(tutorialLabel.gameObject);
             tutorial.onClick.AddListener(() => { KitchenAudio.PlayUiClick(); session.StartSaladTutorial(); });
             y -= fieldH * 0.5f + gap + buttonH * 0.5f;

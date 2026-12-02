@@ -77,12 +77,14 @@ namespace KitchenRumble.Pvp
             }
             if (!State.running)
             {
+                if (manager.IsServer && PreferredWeapon != 2) ChooseWeapon(2);
                 if (!manager.IsServer && !requestedTestRole)
                 {
                     requestedTestRole = true;
                     RequestRole(guestRole);
+                    ChooseWeapon(3);
                 }
-                if (manager.IsServer && State.roles[1] == guestRole && State.ready[1]) StartMatch();
+                if (manager.IsServer && State.roles[1] == guestRole && State.ready[1] && WeaponOf(State.clients[1]) == 3) StartMatch();
                 return;
             }
             if (!GetComponent<PvpGame>().ExerciseLoadout(hostRole, guestRole)) return;
@@ -115,7 +117,7 @@ namespace KitchenRumble.Pvp
             }
             else
             {
-                if (loadoutStep == 0)
+                if (loadoutStep == 0 && equippedWeapons[hostRole] == 2 && equippedWeapons[guestRole] == 3)
                 {
                     selectedWeapon = 1;
                     loadoutStep++;

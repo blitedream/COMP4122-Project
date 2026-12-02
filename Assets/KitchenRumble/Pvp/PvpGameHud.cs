@@ -128,7 +128,7 @@ namespace KitchenRumble.Pvp
             actionHint.text = world.over || intro || player.respawnAt>0 ? ""
                 : player.carry>=0 ? "Q   Throw rival     /     E   Use bin"
                 : player.held>=0 ? "E   Use station or plate     /     Q   Throw"
-                : (equippedWeapons[local]==1 ? "Spatula" : "Knife")+"     /     1 · 2   Switch     /     E   Pick up";
+                : PvpWeaponCatalog.Name(equippedWeapons[local])+"     /     1–4   Switch     /     E   Pick up";
             if (player.burgers > displayedCredits) creditFlashUntil = Time.unscaledTime + 2.5f;
             displayedCredits = player.burgers;
             int filled = 0;

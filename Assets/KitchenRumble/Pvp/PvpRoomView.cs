@@ -6,7 +6,7 @@ namespace KitchenRumble.Pvp
 {
     public sealed partial class PvpSession
     {
-        const float RoomWidth = 812;
+        const float RoomWidth = 900;
         static readonly Color RoomInk = new Color32(37, 57, 49, 255);
         static readonly Color RoomPaper = new Color32(255, 243, 215, 255);
         static readonly Color RoomMuted = new Color32(83, 96, 81, 255);
@@ -18,6 +18,7 @@ namespace KitchenRumble.Pvp
         };
         GUIStyle roomTitle, roomName, roomBody, roomSmall, roomKey, roomField;
         PvpAssets roomAssets;
+        PvpLoadoutPreview loadoutPreview;
 
         void PrepareRoom()
         {
@@ -69,7 +70,7 @@ namespace KitchenRumble.Pvp
         {
             PrepareRoom();
             bool joining = State.aborted || (joinForm && State.clients.Length == 0);
-            float panelHeight = joining ? 302 : creditsOpen ? 478 : 516;
+            float panelHeight = joining ? 302 : creditsOpen ? 478 : 566;
             float panelWidth = joining ? 680 : RoomWidth;
             var panel = new Rect(Mathf.Round((width-panelWidth)*.5f), Mathf.Round((height-panelHeight)*.5f), panelWidth, panelHeight);
             Fill(new Rect(0,0,width,height), new Color(.06f,.10f,.10f,.46f));
@@ -137,14 +138,14 @@ namespace KitchenRumble.Pvp
             GUI.Label(new Rect(26,80,154,43),host ? "Your room IP" : "Host address",roomName);
             string shownAddress = host ? roomAddress : address;
             GUI.Label(new Rect(187,80,395,43),string.IsNullOrEmpty(shownAddress) ? "Waiting for network…" : shownAddress,roomBody);
-            if (RoomButton(new Rect(650,83,136,38),Time.unscaledTime < copiedUntil ? "Copied!" : "Copy IP",false,!string.IsNullOrEmpty(shownAddress)))
+            if (RoomButton(new Rect(RoomWidth-162,83,136,38),Time.unscaledTime < copiedUntil ? "Copied!" : "Copy IP",false,!string.IsNullOrEmpty(shownAddress)))
             {
                 GUIUtility.systemCopyBuffer = shownAddress;
                 copiedUntil = Time.unscaledTime + 2f;
             }
-            Fill(new Rect(26,132,760,2), RoomInk);
+            Fill(new Rect(26,132,RoomWidth-52,2), RoomInk);
             GUI.Label(new Rect(26,138,198,37),"Kitchen crew",roomName);
-            GUI.Label(new Rect(224,138,500,37),State.clients.Length+" human   /   "+State.aiCount+" AI",roomSmall);
+            GUI.Label(new Rect(221,138,335,37),State.clients.Length+" human   /   "+State.aiCount+" AI",roomSmall);
             int localRole = RoleOf(manager.LocalClientId);
             int ownIndex = Array.IndexOf(State.clients,manager.LocalClientId);
             int bots = State.aiCount;
@@ -153,52 +154,79 @@ namespace KitchenRumble.Pvp
                 int seat = Array.IndexOf(State.roles,role);
                 bool ai = seat < 0 && bots > 0;
                 if (ai) bots--;
-                DrawSeat(new Rect(26+(role%2)*385,179+(role/2)*92,375,83),role,seat,ai,localRole,ownIndex);
+                DrawSeat(new Rect(26,185+role*58,515,53),role,seat,ai,localRole,ownIndex);
             }
+            DrawLoadout(Mathf.Clamp(localRole,0,3), new Rect(568,138,306,284));
             if (host)
             {
-                GUI.Label(new Rect(26,365,192,38),"AI opponents",roomName);
-                if (RoomButton(new Rect(212,366,107,38),"+ Add AI",false,State.aiCount+State.clients.Length<4))
+                GUI.Label(new Rect(26,428,172,38),"AI opponents",roomName);
+                if (RoomButton(new Rect(200,428,107,38),"+ Add AI",false,State.aiCount+State.clients.Length<4))
                 { State.aiCount++; Publish(); }
-                if (RoomButton(new Rect(328,366,126,38),"Remove AI",false,State.aiCount>0))
+                if (RoomButton(new Rect(317,428,126,38),"Remove AI",false,State.aiCount>0))
                 { State.aiCount--; Publish(); }
             }
-            else GUI.Label(new Rect(26,365,760,38),"Choose an open seat or offer another player a swap.",roomSmall);
+            else GUI.Label(new Rect(26,426,816,38),"Choose an open seat or offer another player a swap.",roomSmall);
 
-            Fill(new Rect(26,418,760,2), RoomInk);
-            if (RoomButton(new Rect(26,446,92,40),"Credits")) creditsOpen=true;
+            Fill(new Rect(26,487,RoomWidth-52,2), RoomInk);
+            if (RoomButton(new Rect(26,507,92,40),"Credits")) creditsOpen=true;
             if (host)
             {
                 bool ready = State.clients.Length > 0 && State.ready.Length == State.clients.Length && Array.TrueForAll(State.ready,r => r);
-                GUI.Label(new Rect(136,439,434,55),ready ? "Everyone is ready." : "Waiting for players to ready up.",roomSmall);
-                if (RoomButton(new Rect(584,434,202,59),"Start match",true,ready)) StartMatch();
+                GUI.Label(new Rect(136,501,465,50),ready ? "Everyone is ready." : "Waiting for players to ready up.",roomSmall);
+                if (RoomButton(new Rect(RoomWidth-228,500,202,52),"Start match",true,ready)) StartMatch();
             }
             else
             {
                 bool ready = ownIndex >= 0 && State.ready[ownIndex];
-                GUI.Label(new Rect(136,439,434,55),ready ? "Waiting for the host to start." : "Ready up when you have your seat.",roomSmall);
-                if (RoomButton(new Rect(584,434,202,59),ready ? "Ready" : "Ready up",true,ownIndex>=0 && !ready))
+                GUI.Label(new Rect(136,501,465,50),ready ? "Waiting for the host to start." : "Ready up when you have your seat.",roomSmall);
+                if (RoomButton(new Rect(RoomWidth-228,500,202,52),ready ? "Ready" : "Ready up",true,ownIndex>=0 && !ready))
                 { KitchenAudio.PlayUiReady(); SetReady(); }
             }
+        }
+
+        void DrawLoadout(int role, Rect area)
+        {
+            GUI.Label(new Rect(area.x,area.y,area.width,37),"Your loadout",roomName);
+            var frame=new Rect(area.x,area.y+47,area.width,194);
+            PaperBox(frame, RoomPaper);
+            if (Event.current.type==EventType.Repaint)
+            {
+                if (loadoutPreview == null) loadoutPreview=gameObject.AddComponent<PvpLoadoutPreview>();
+                var preview=loadoutPreview.Show(role,PreferredWeapon);
+                if (preview != null) GUI.DrawTexture(new Rect(frame.x+2,frame.y+2,frame.width-4,frame.height-4),preview,ScaleMode.StretchToFill,false);
+            }
+            var y=frame.yMax+10;
+            if (RoomButton(new Rect(area.x,y,43,44),"<"))
+                ChooseWeapon((PreferredWeapon+PvpWeaponCatalog.Count-1)%PvpWeaponCatalog.Count);
+            var nameRect=new Rect(area.x+46,y,area.width-92,44);
+            GUI.Label(nameRect,PvpWeaponCatalog.Name(PreferredWeapon),roomKey);
+            if (RoomButton(new Rect(area.xMax-43,y,43,44),">"))
+                ChooseWeapon((PreferredWeapon+1)%PvpWeaponCatalog.Count);
         }
 
         void DrawSeat(Rect card, int role, int seat, bool ai, int localRole, int ownIndex)
         {
             bool own = role == localRole;
             PaperBox(card,own ? RoomMint : new Color32(255,250,232,255),own ? 3 : 2);
-            var portrait = new Rect(card.x+3,card.y+3,75,card.height-6);
+            var portrait = new Rect(card.x+3,card.y+3,52,card.height-6);
             Fill(portrait, SeatColors[role]);
             var icon = roomAssets != null && roomAssets.portraits != null && roomAssets.portraits.Length > role ? roomAssets.portraits[role] : null;
             if (icon != null) GUI.DrawTexture(portrait,icon,ScaleMode.ScaleToFit,true);
-            GUI.Label(new Rect(card.x+87,card.y+8,150,31),((Ingredient)role).ToString(),roomName);
+            GUI.Label(new Rect(card.x+65,card.y,118,card.height),((Ingredient)role).ToString(),roomName);
             string status = seat < 0 ? (ai ? "AI opponent" : "Open seat") : (own ? "You" : State.clients[seat] == NetworkManager.ServerClientId ? "Host" : "Player")
                 + (State.ready[seat] ? " · Ready" : " · Waiting");
-            GUI.Label(new Rect(card.x+87,card.y+44,180,26),status,roomSmall);
+            if (seat < 0)
+                GUI.Label(new Rect(card.x+187,card.y,175,card.height),status,roomSmall);
+            else
+            {
+                GUI.Label(new Rect(card.x+187,card.y+3,175,22),status,roomSmall);
+                GUI.Label(new Rect(card.x+187,card.y+26,175,23),PvpWeaponCatalog.Name(WeaponOf(State.clients[seat])),roomSmall);
+            }
             if (own || ownIndex < 0) return;
             bool incoming = seat >= 0 && State.swapTargets[seat] == localRole;
             bool offered = seat >= 0 && State.swapTargets[ownIndex] == role;
             string action = seat < 0 ? "Choose" : incoming ? "Accept swap" : offered ? "Cancel offer" : "Offer swap";
-            if (RoomButton(new Rect(card.xMax-128,card.y+22,117,40),action,incoming,true,card))
+            if (RoomButton(new Rect(card.xMax-133,card.y+8,122,37),action,incoming,true,card))
                 RequestRole(offered && !incoming ? localRole : role);
         }
     }

@@ -17,6 +17,7 @@ class Program
   Check(r.Pickup(2,beef)&&!r.Pickup(3,beef),"unique pickup");
   Check(!r.CanAttack(2)&&!r.PutOnPlate(2,2),"held raw cannot fight or plate");
   Check(!r.PutOnStation(2,0,10)&&r.PutOnStation(2,1,10),"correct appliance only");
+  Check(r.Foods[beef].PanProgress(10)==0 && r.Foods[beef].PanProgress(11.5)==.5f && r.Foods[beef].PanProgress(13)==1,"patty browning follows the configured fry time");
   Check(!r.TakeFromStation(3,1,12.9)&&r.TakeFromStation(3,1,13),"timed pickup by opponent");
   Check(!r.PutOnPlate(3,2)&&r.PutOnPlate(3,3),"own plate only");
   Check(!r.HasOutstanding(1)&&r.Players[3].plate[1],"plating frees source");

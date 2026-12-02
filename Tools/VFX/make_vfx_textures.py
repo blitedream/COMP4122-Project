@@ -3,7 +3,7 @@ import os, math, random
 from PIL import Image, ImageDraw, ImageFilter
 import numpy as np
 
-OUT = r'C:\Users\user\Documents\ChatGPT\Game\COMP4122-Project\Assets\VFX\Textures'
+OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'Assets', 'VFX', 'Textures'))
 os.makedirs(OUT, exist_ok=True)
 S = 128
 
@@ -45,7 +45,12 @@ def smoke():
         d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(255, 255, 255, 70))
     img = img.filter(ImageFilter.GaussianBlur(12))
     a = np.asarray(img)[:, :, 3].astype(np.float32)
-    a = np.clip(a / max(a.max(), 1) * 235, 0, 255).astype(np.uint8)
+    # Let the blurred lobes fade out before they reach the billboard boundary.
+    y, x = np.mgrid[0:S, 0:S]
+    radius = np.hypot((x + .5 - S / 2) / (S / 2), (y + .5 - S / 2) / (S / 2))
+    fade = np.clip((.98 - radius) / .32, 0, 1)
+    fade = fade * fade * (3 - 2 * fade)
+    a = np.clip(a / max(a.max(), 1) * 235 * fade, 0, 255).astype(np.uint8)
     px = np.zeros((S, S, 4), dtype=np.uint8); px[:, :, :3] = 255; px[:, :, 3] = a
     save('smoke_puff', Image.fromarray(px, 'RGBA'))
 
@@ -162,5 +167,6 @@ def ring():
     img = img.filter(ImageFilter.GaussianBlur(5))
     save('ring', img)
 
-soft_dot(); dust(); smoke(); heat(); crumb(); cheese_strip(); droplet(); seed(); oil_droplet(); star(); bubble(); ring()
-print('textures in', OUT)
+if __name__ == '__main__':
+    soft_dot(); dust(); smoke(); heat(); crumb(); cheese_strip(); droplet(); seed(); oil_droplet(); star(); bubble(); ring()
+    print('textures in', OUT)

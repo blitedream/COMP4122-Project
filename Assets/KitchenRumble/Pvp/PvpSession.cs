@@ -19,6 +19,7 @@ namespace KitchenRumble.Pvp
             public ulong[] clients = new ulong[0];
             public bool[] ready = new bool[0];
             public int[] roles = new int[0];
+            public int[] weapons = new int[0];
             public int[] swapTargets = new int[0];
             public bool running, aborted;
             public bool[] bots = new bool[4];
@@ -103,8 +104,12 @@ namespace KitchenRumble.Pvp
         void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
             response.Approved = !State.running && !State.aborted && manager.ConnectedClientsIds.Count < 4;
-            if (response.Approved && request.Payload != null && request.Payload.Length == 1)
+            if (response.Approved && request.Payload != null && request.Payload.Length >= 1)
+            {
                 requestedRoles[request.ClientNetworkId] = request.Payload[0];
+                if (request.Payload.Length >= 2 && PvpWeaponCatalog.IsValid(request.Payload[1]))
+                    lobbyWeapons[request.ClientNetworkId] = request.Payload[1];
+            }
             response.CreatePlayerObject = false;
             response.Reason = response.Approved ? "" : "Room full or round already started";
             response.Pending = false;
@@ -115,6 +120,7 @@ namespace KitchenRumble.Pvp
             manager.CustomMessagingManager.RegisterNamedMessageHandler(Snapshot, ReceiveState);
             manager.CustomMessagingManager.RegisterNamedMessageHandler(Ready, ReceiveReady);
             manager.CustomMessagingManager.RegisterNamedMessageHandler(RoleMessage, ReceiveRole);
+            manager.CustomMessagingManager.RegisterNamedMessageHandler(WeaponMessage, ReceiveWeapon);
             handlers = true;
         }
         void Connect(bool host)
@@ -131,7 +137,7 @@ namespace KitchenRumble.Pvp
             if(Application.isBatchMode && ushort.TryParse(Environment.GetEnvironmentVariable("KITCHEN_PLAYTEST_PORT"),out ushort testPort) && testPort>0)
                 port=testPort;
             manager.GetComponent<UnityTransport>().SetConnectionData(endpoint,port,"0.0.0.0");
-            manager.NetworkConfig.ConnectionData = new byte[] { (byte)preferredRole };
+            manager.NetworkConfig.ConnectionData = new byte[] { (byte)preferredRole, (byte)PreferredWeapon };
             connectDeadline = Time.realtimeSinceStartup + 12f;
             bool success = host ? manager.StartHost() : manager.StartClient();
             Register();
@@ -140,7 +146,13 @@ namespace KitchenRumble.Pvp
         void Connected(ulong id)
         {
             Register();
-            if (manager.IsServer) { AssignRole(id); readiness[id] = id==manager.LocalClientId || autoReady; Publish(); }
+            if (manager.IsServer)
+            {
+                AssignRole(id);
+                if (id == manager.LocalClientId) lobbyWeapons[id] = PreferredWeapon;
+                readiness[id] = id == manager.LocalClientId || autoReady;
+                Publish();
+            }
             if (autoReady && id == manager.LocalClientId) SetReady();
             if(quickSolo && manager.IsServer && !State.running)StartMatch();
         }
@@ -152,6 +164,7 @@ namespace KitchenRumble.Pvp
                 readiness.Remove(id);
                 ClearOffers(id);
                 assignedRoles.Remove(id);
+                lobbyWeapons.Remove(id);
                 requestedRoles.Remove(id);
                 if (State.running) { State.running=false; State.aborted=true; State.message="Player disconnected. Round stopped."; }
                 Publish();
@@ -173,6 +186,7 @@ namespace KitchenRumble.Pvp
         void Publish()
         {
             var ids=new System.Collections.Generic.List<ulong>(readiness.Keys);ids.Sort();
+            State.weapons = ids.Select(id => lobbyWeapons.TryGetValue(id, out int value) ? value : 0).ToArray();
             State.clients=ids.ToArray();State.roles=ids.Select(id=>assignedRoles[id]).ToArray();State.swapTargets=ids.Select(SwapTarget).ToArray();State.aiCount=Mathf.Clamp(State.aiCount,0,4-ids.Count);State.ready=new bool[ids.Count];bool all=ids.Count==4;
             for(int i=0;i<ids.Count;i++){State.ready[i]=readiness[ids[i]];all &= State.ready[i];}
             if(smoke&&all&&!State.running&&!State.aborted)BeginMatch();
@@ -298,28 +312,31 @@ namespace KitchenRumble.Pvp
 
         void DrawSoloSetup(float width, float height)
         {
-            PrepareOverlayStyles();
-            GUI.BeginGroup(new Rect((width-756f)*.5f,(height-382f)*.5f,756,382));
-            Fill(new Rect(0,0,756,382), Ink);
-            Fill(new Rect(0,0,756,6), Gold);
-            GUI.Label(new Rect(32,24,690,56),"Choose your character",overlayTitle);
-            GUI.Label(new Rect(32,82,690,40),"Solo against three AI opponents",overlayText);
+            PrepareRoom();
+            const float panelHeight=482;
+            var panel=new Rect((width-RoomWidth)*.5f,(height-panelHeight)*.5f,RoomWidth,panelHeight);
+            Fill(new Rect(0,0,width,height),new Color(.06f,.10f,.10f,.46f));
+            GUI.BeginGroup(panel);
+            PaperBox(new Rect(0,0,RoomWidth,panelHeight),RoomPaper,3);
+            Fill(new Rect(0,0,RoomWidth,71),RoomInk);
+            GUI.Label(new Rect(26,4,550,60),"Solo vs AI",roomTitle);
+            if (RoomButton(new Rect(RoomWidth-119,17,93,37),"Back")) soloSetup=false;
+            GUI.Label(new Rect(26,85,512,37),"Choose your character",roomName);
             for(int role=0;role<4;role++)
             {
-                float x=32+role*176;
-                var icon = new Rect(x+32,142,97,55);
-                var nameBar = new Rect(x,206,162,48);
-                var tile = Rect.MinMaxRect(nameBar.xMin,icon.yMin,nameBar.xMax,nameBar.yMax);
-                GUI.DrawTexture(icon,KitchenUi.Icon(role,true,97,55));
-                if(PanelButton(nameBar,((Ingredient)role).ToString(),role==soloRole,tile))
-                {
-                    soloRole=role;
-                    KitchenAudio.PlayUiClick();
-                }
+                var tile=new Rect(26+role%2*256,138+role/2*111,244,100);
+                bool selected=role==soloRole;
+                if(GUI.Button(tile,GUIContent.none,GUIStyle.none)) {soloRole=role;KitchenAudio.PlayUiClick();}
+                PaperBox(tile,selected?RoomMint:RoomPaper,selected?3:2);
+                var icon=new Rect(tile.x+4,tile.y+4,90,tile.height-8);
+                Fill(icon,SeatColors[role]);
+                if(roomAssets.portraits[role]!=null)GUI.DrawTexture(icon,roomAssets.portraits[role],ScaleMode.ScaleToFit,true);
+                GUI.Label(new Rect(tile.x+105,tile.y+8,135,tile.height-16),((Ingredient)role).ToString(),roomName);
             }
-            if(connectionError!=null)GUI.Label(new Rect(32,263,690,38),connectionError,overlayText);
-            if(PanelButton(new Rect(32,307,156,48),"Back"))soloSetup=false;
-            if(PanelButton(new Rect(510,307,214,48),"Start match",true))
+            DrawLoadout(soloRole,new Rect(568,85,306,282));
+            Fill(new Rect(26,404,RoomWidth-52,2),RoomInk);
+            GUI.Label(new Rect(26,420,570,43),connectionError??"Solo against three AI opponents",roomSmall);
+            if(RoomButton(new Rect(RoomWidth-228,418,202,48),"Start match",true))
             {
                 preferredRole=soloRole;
                 quickSolo=true;
@@ -390,19 +407,19 @@ namespace KitchenRumble.Pvp
                 else if(PanelButton(new Rect(right,16,205,52),"Settings"))OpenOverlay();
                 GUI.matrix=previous;return;
             }
-            if (!soloSetup && (joinForm || manager.IsListening || State.aborted))
+            if (soloSetup || joinForm || manager.IsListening || State.aborted)
             {
-                float roomScale = Mathf.Min(Screen.width / 920f, Screen.height / 634f, Mathf.Max(1f, Screen.height / 1000f));
+                float roomScale = Mathf.Min(Screen.width / 952f, Screen.height / 634f, Mathf.Max(1f, Screen.height / 1000f));
                 GUI.matrix = Matrix4x4.Scale(new Vector3(roomScale, roomScale, 1));
-                DrawRoomPage(Screen.width / roomScale, Screen.height / roomScale);
+                if(soloSetup) DrawSoloSetup(Screen.width/roomScale,Screen.height/roomScale);
+                else DrawRoomPage(Screen.width / roomScale, Screen.height / roomScale);
                 GUI.matrix = previous;
                 return;
             }
             if(PanelButton(new Rect(right,16,205,52),"Quit game"))QuitGame();
-            if(!soloSetup && PanelButton(new Rect(20,16,78,48),"ESC"))OpenOverlay();
-            if(PanelButton(new Rect(right,soloSetup?144:80,205,52),"Settings"))OpenOverlay();
-            if(soloSetup)DrawSoloSetup(Screen.width/scale,Screen.height/scale);
-            else if(connectionError!=null)GUI.Box(new Rect(410,740,600,44),connectionError);
+            if(PanelButton(new Rect(20,16,78,48),"ESC"))OpenOverlay();
+            if(PanelButton(new Rect(right,80,205,52),"Settings"))OpenOverlay();
+            if(connectionError!=null)GUI.Box(new Rect(410,740,600,44),connectionError);
             GUI.matrix = previous;
         }
         void OnDestroy()

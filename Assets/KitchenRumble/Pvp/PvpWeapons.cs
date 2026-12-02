@@ -7,11 +7,36 @@ namespace KitchenRumble.Pvp
         sealed class WeaponMount
         {
             public SideKnife pivot;
+            public Quaternion spatulaRotation, bladeRotation;
+            public Vector3 gripScale;
             public float knifePeriod;
-            public Renderer[] knifeVisuals, spatulaVisuals;
-            public GameObject spatula;
+            public readonly Renderer[][] renderers = new Renderer[PvpWeaponCatalog.Count][];
+            public readonly GameObject[] models = new GameObject[PvpWeaponCatalog.Count];
 
-            public Renderer[] ActiveRenderers(int weapon) => weapon == 1 ? spatulaVisuals : knifeVisuals;
+            public Renderer[] ActiveRenderers(int weapon) => renderers[weapon] ?? System.Array.Empty<Renderer>();
+
+            public void Equip(int weapon)
+            {
+                if (weapon == 0 || models[weapon] != null) return;
+                var model = PvpWeaponCatalog.CreateModel(weapon, pivot.transform);
+                if (model == null) return;
+                model.transform.localRotation = weapon == 1 ? spatulaRotation : bladeRotation;
+                model.transform.localScale = gripScale;
+                models[weapon] = model;
+                renderers[weapon] = model.GetComponentsInChildren<Renderer>(true);
+            }
+
+            public void Show(int weapon, bool visible)
+            {
+                bool knifeVisible = weapon == 0 && visible;
+                foreach (var renderer in renderers[0])
+                    if (renderer.enabled != knifeVisible) renderer.enabled = knifeVisible;
+                for (int id = 1; id < models.Length; id++)
+                {
+                    bool show = visible && weapon == id;
+                    if (models[id] != null && models[id].activeSelf != show) models[id].SetActive(show);
+                }
+            }
         }
 
         int selectedWeapon;
@@ -20,67 +45,50 @@ namespace KitchenRumble.Pvp
 
         void PrepareWeapons(int slot)
         {
-            var pivots = motors[slot].GetComponentsInChildren<SideKnife>(true);
+            var actor = motors[slot].transform;
+            var pivots = actor.GetComponentsInChildren<SideKnife>(true);
             var mounts = new WeaponMount[pivots.Length];
             weaponMounts[slot] = mounts;
             for (int i = 0; i < pivots.Length; i++)
             {
                 var pivot = pivots[i];
+                var localFromWorld = Quaternion.Inverse(pivot.transform.rotation);
+                var scale = pivot.transform.lossyScale;
                 var mount = new WeaponMount
                 {
                     pivot = pivot,
                     knifePeriod = pivot.secondsPerTurn,
-                    knifeVisuals = pivot.GetComponentsInChildren<Renderer>()
+                    spatulaRotation = localFromWorld * Quaternion.LookRotation(actor.up, actor.right),
+                    bladeRotation = localFromWorld * Quaternion.LookRotation(-actor.right, actor.up),
+                    gripScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z)
                 };
+                mount.renderers[0] = pivot.GetComponentsInChildren<Renderer>(true);
                 mounts[i] = mount;
-                var spatula = new GameObject("Slotted turner");
-                spatula.transform.SetPositionAndRotation(pivot.transform.position, motors[slot].transform.rotation);
-                spatula.transform.SetParent(pivot.transform, true);
-                var grip = new Color(.14f, .25f, .24f);
-                var steel = new Color(.71f, .81f, .83f);
-                UtensilPart(spatula.transform, "Grip", .12f, .075f, .34f, 0, .11f, grip);
-                UtensilPart(spatula.transform, "Stem", .06f, .045f, .43f, 0, .46f, steel);
-                UtensilPart(spatula.transform, "Heel", .32f, .052f, .1f, 0, .69f, steel);
-                for (int rib = -1; rib <= 1; rib++)
-                    UtensilPart(spatula.transform, "Blade rib", .07f, .047f, .24f, rib * .125f, .83f, steel);
-                UtensilPart(spatula.transform, "Edge", .33f, .044f, .07f, 0, .97f, steel);
-                mount.spatula = spatula;
-                mount.spatulaVisuals = spatula.GetComponentsInChildren<Renderer>();
-                spatula.SetActive(false);
             }
-        }
 
-        static void UtensilPart(Transform parent, string name, float width, float thickness, float length,
-                                float x, float z, Color color)
-        {
-            var piece = Shape(PrimitiveType.Cube, parent, new Vector3(width, thickness, length), color);
-            piece.name = name;
-            piece.transform.localPosition = new Vector3(x, 0, z);
+            int seat = System.Array.IndexOf(session.State.roles, slot);
+            int initial = seat >= 0 ? session.WeaponOf(session.State.clients[seat]) : 0;
+            if (slot == local) selectedWeapon = initial;
+            SetWeapon(slot, initial);
         }
 
         void DrawWeapon(int slot, bool visible)
         {
-            foreach (var mount in weaponMounts[slot])
-            {
-                bool showKnife = visible && equippedWeapons[slot] == 0;
-                foreach (var renderer in mount.knifeVisuals)
-                    if (renderer.enabled != showKnife) renderer.enabled = showKnife;
-                bool showSpatula = visible && equippedWeapons[slot] == 1;
-                if (mount.spatula.activeSelf != showSpatula) mount.spatula.SetActive(showSpatula);
-            }
+            foreach (var mount in weaponMounts[slot]) mount.Show(equippedWeapons[slot], visible);
         }
 
         void SetWeapon(int slot, int weapon)
         {
-            if (equippedWeapons[slot] == weapon || weaponMounts[slot] == null) return;
+            if (!PvpWeaponCatalog.IsValid(weapon) || equippedWeapons[slot] == weapon || weaponMounts[slot] == null) return;
             equippedWeapons[slot] = weapon;
             contacts[slot].Clear();
             foreach (var mount in weaponMounts[slot])
             {
-                mount.spatula.SetActive(weapon == 1);
+                mount.Equip(weapon);
+                mount.Show(weapon, true);
                 mount.pivot.secondsPerTurn = weapon == 1 ? Mathf.Max(.32f, mount.knifePeriod * 1.6f) : mount.knifePeriod;
             }
-            if (net.IsServer) feedback[slot] = weapon == 1 ? "Spatula equipped" : "Knife equipped";
+            if (net.IsServer) feedback[slot] = PvpWeaponCatalog.Name(weapon) + " equipped";
         }
     }
 }

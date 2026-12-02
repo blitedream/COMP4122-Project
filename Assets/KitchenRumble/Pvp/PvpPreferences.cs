@@ -213,7 +213,7 @@ namespace KitchenRumble.Pvp
             GUI.Label(new Rect(38,148,790,72),"Bake the bun, fry the patty, torch the cheese and wash the tomato. Serve all four on your plate to earn a credit.",overlayText);
             Row(222,"WASD + mouse","Move and look around.");
             Row(265,"Space  /  Shift","Jump. Hold Shift and release to dash.");
-            Row(308,"LMB  /  1 · 2","Hold LMB to swing. Use 1 or 2 to change weapons.");
+            Row(308,"LMB  /  1–4","Hold LMB to swing. Press 1–4 to change weapons.");
             Row(351,"E","Pick up food, lift rivals, cook, or add to your plate.");
             Row(394,"Q","Throw food or rivals. A binned rival returns after 5s.");
             Row(437,"Esc","Open settings or return to play.");

@@ -11,6 +11,10 @@ namespace KitchenRumble.Pvp
     /// </summary>
     public sealed partial class PvpGame
     {
+        PanStovetopEffects panSurface;
+        Vector3 PanEffectPosition => panSurface != null ? panSurface.SurfacePosition
+            : (fryingPan != null ? fryingPan.position : stationSpots[1]) + Vector3.up * .12f;
+
         struct AudioFood
         {
             public Location location;
@@ -102,7 +106,7 @@ namespace KitchenRumble.Pvp
         Vector3 AudioServerPosition(FoodState food)
         {
             if (food.location == Location.Oven) return stations[0] + Vector3.up * .3f;
-            if (food.location == Location.Pan) return stationSpots[1] + Vector3.up * .12f;
+            if (food.location == Location.Pan) return PanEffectPosition;
             if (food.location == Location.Torch) return foodPositions.TryGetValue(food.id, out var torchPos) ? torchPos : stations[2];
             if (food.location == Location.Sink) return foodPositions.TryGetValue(food.id, out var sinkPos) ? sinkPos : stations[3];
             if (food.location == Location.Hand && food.holder >= 0 && food.holder < 4 && motors[food.holder] != null)
@@ -372,7 +376,7 @@ namespace KitchenRumble.Pvp
         void UpdateCookingLoops(double now, int winner)
         {
             bool pan = false, oven = false;
-            Vector3 panPosition = stationSpots[1] + Vector3.up * .12f;
+            Vector3 panPosition = PanEffectPosition;
             Vector3 ovenPosition = stations[0] + Vector3.up * .28f;
             if (winner < 0 && (world == null || !world.over))
             {
@@ -386,7 +390,6 @@ namespace KitchenRumble.Pvp
                         if (food.location == Location.Pan && food.ingredient == Ingredient.Patty)
                         {
                             pan = true;
-                            panPosition = fryingPan != null ? fryingPan.position + Vector3.up * .14f : stationSpots[1] + Vector3.up * .12f;
                         }
                         else if (food.location == Location.Oven && food.ingredient == Ingredient.Bun)
                         {
@@ -404,7 +407,6 @@ namespace KitchenRumble.Pvp
                         if (food.location == Location.Pan && food.ingredient == Ingredient.Patty)
                         {
                             pan = true;
-                            panPosition = fryingPan != null ? fryingPan.position + Vector3.up * .14f : stationSpots[1] + Vector3.up * .12f;
                         }
                         else if (food.location == Location.Oven && food.ingredient == Ingredient.Bun)
                         {
@@ -449,13 +451,13 @@ namespace KitchenRumble.Pvp
             {
                 if (food.location == Location.Pan)
                 {
-                    KitchenAudio.PlayGroup("pan_place", stationSpots[1] + Vector3.up * .12f, .9f, .02f);
-                    KitchenVfx.PanPlace(stationSpots[1] + Vector3.up * .12f);
+                    KitchenAudio.PlayGroup("pan_place", PanEffectPosition, .9f, .02f);
+                    KitchenVfx.PanPlace(PanEffectPosition);
                 }
                 if (previous.location == Location.Pan && food.location == Location.Ground && food.cooked)
                 {
                     // Release puff at the pan only; the floor contact gets its own small effect later.
-                    KitchenVfx.PanDone(stationSpots[1] + Vector3.up * .12f);
+                    KitchenVfx.PanDone(PanEffectPosition);
                     audioLandMute[food.id] = now + .55;
                 }
                 if (previous.location == Location.Oven && food.location == Location.Ground)
