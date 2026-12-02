@@ -15,6 +15,7 @@ namespace KitchenRumble.Pvp
         static readonly string[] DetailNames = { "Performance", "Balanced", "Full detail" };
         bool OverlayOpen, guidePage, cursorWasLocked, openedDuringRound;
         int detail, frameLimit;
+        bool wasFullscreen;
         float volume, originalScale;
         UniversalRenderPipelineAsset pipeline;
         GUIStyle overlayTitle, overlayText, overlayCaption, overlayAction;
@@ -33,9 +34,61 @@ namespace KitchenRumble.Pvp
             if(pipeline != null) originalScale = pipeline.renderScale;
             detail = Mathf.Clamp(PlayerPrefs.GetInt(Pref+"Detail",2),0,2);
             if(pipeline != null) pipeline.renderScale = RenderScales[detail];
-            if(PlayerPrefs.HasKey(Pref+"Fullscreen"))
-                Screen.fullScreenMode = PlayerPrefs.GetInt(Pref+"Fullscreen")==1 ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+            InitializeDisplayMode();
             MouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(Pref+"MouseSensitivity",1f),MinSensitivity,MaxSensitivity);
+        }
+
+        void InitializeDisplayMode()
+        {
+            wasFullscreen = Screen.fullScreen;
+            if (Application.isEditor) return;
+            bool useLaunchMode = false;
+            foreach (string arg in System.Environment.GetCommandLineArgs())
+            {
+                switch (arg.ToLowerInvariant())
+                {
+                    case "-screen-width":
+                    case "-screen-height":
+                        return;
+                    case "-screen-fullscreen":
+                    case "-window-mode":
+                        useLaunchMode = true;
+                        break;
+                }
+            }
+
+            if (useLaunchMode)
+            {
+                if (Screen.fullScreenMode == FullScreenMode.FullScreenWindow) ApplyDisplayMode(true);
+                return;
+            }
+            bool fullscreen = PlayerPrefs.GetInt(Pref + "Fullscreen", Screen.fullScreen ? 1 : 0) == 1;
+            if (fullscreen || Screen.fullScreen)
+                ApplyDisplayMode(fullscreen);
+        }
+
+        static void ApplyDisplayMode(bool fullscreen)
+        {
+            var monitor = Screen.mainWindowDisplayInfo;
+            if (fullscreen)
+            {
+                int width = monitor.width > 0 ? monitor.width : Screen.currentResolution.width;
+                int height = monitor.height > 0 ? monitor.height : Screen.currentResolution.height;
+                if (Screen.fullScreenMode != FullScreenMode.FullScreenWindow || Screen.width != width || Screen.height != height)
+                    Screen.SetResolution(width, height, FullScreenMode.FullScreenWindow);
+                return;
+            }
+
+            int windowWidth = Mathf.Max(1, PlayerPrefs.GetInt(Pref + "WindowWidth", 960));
+            int windowHeight = Mathf.Max(1, PlayerPrefs.GetInt(Pref + "WindowHeight", 600));
+            // Leave room for the window frame when returning on a smaller monitor.
+            var workArea = monitor.workArea;
+            if (workArea.width > 16 && workArea.height > 40)
+            {
+                windowWidth = Mathf.Min(windowWidth, workArea.width - 16);
+                windowHeight = Mathf.Min(windowHeight, workArea.height - 40);
+            }
+            Screen.SetResolution(windowWidth, windowHeight, FullScreenMode.Windowed);
         }
 
         void ReleasePreferences()
@@ -56,7 +109,16 @@ namespace KitchenRumble.Pvp
 
         void LateUpdate()
         {
-            if(!OverlayOpen || Application.isBatchMode)return;
+            if (Application.isBatchMode) return;
+            bool fullscreen = Screen.fullScreen;
+            if (!Application.isEditor && fullscreen != wasFullscreen)
+            {
+                // Alt+Enter also changes the mode, without going through the settings buttons.
+                wasFullscreen = fullscreen;
+                if (fullscreen) ApplyDisplayMode(true);
+                PlayerPrefs.SetInt(Pref + "Fullscreen", fullscreen ? 1 : 0);
+            }
+            if(!OverlayOpen)return;
             Cursor.lockState=CursorLockMode.None;
             Cursor.visible=true;
         }
@@ -188,12 +250,24 @@ namespace KitchenRumble.Pvp
                     PlayerPrefs.SetInt(Pref+"Frames",i);
                 }
             GUI.Label(new Rect(38,425,200,48),"Display",overlayCaption);
-            for(int i=0;i<2;i++)
-                if(PanelButton(new Rect(239+i*197,425,189,48),i==0?"Windowed":"Fullscreen",Screen.fullScreen==(i==1)))
+            bool previousEnabled = GUI.enabled;
+            GUI.enabled = previousEnabled && !Application.isEditor;
+            for (int i = 0; i < 2; i++)
+            {
+                bool fullscreen = i == 1;
+                if (!PanelButton(new Rect(239+i*197,425,189,48), fullscreen ? "Fullscreen" : "Windowed", Screen.fullScreen == fullscreen))
+                    continue;
+                if (fullscreen && !Screen.fullScreen)
                 {
-                    Screen.fullScreenMode=i==1?FullScreenMode.FullScreenWindow:FullScreenMode.Windowed;
-                    PlayerPrefs.SetInt(Pref+"Fullscreen",i);
+                    PlayerPrefs.SetInt(Pref + "WindowWidth", Screen.width);
+                    PlayerPrefs.SetInt(Pref + "WindowHeight", Screen.height);
                 }
+                if (fullscreen || Screen.fullScreen)
+                    ApplyDisplayMode(fullscreen);
+                PlayerPrefs.SetInt(Pref + "Fullscreen", i);
+                PlayerPrefs.Save();
+            }
+            GUI.enabled = previousEnabled;
         }
     }
 }

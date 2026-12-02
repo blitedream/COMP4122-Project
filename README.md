@@ -8,6 +8,7 @@
 - 打开 `Assets/KitchenRumble/1.unity`，按 Play。也可使用菜单 **Kitchen Rumble → Open Demo**。
 - 在 Unity 场景的层级窗口选中 `kitchen > Kitchen roof`，按 F 可查看屋顶模型。试玩时大厅和开场俯拍会暂时隐藏屋顶，倒计时结束后，室内抬头可见白色天花板。
 - Windows 直接运行 `Builds/KitchenPvp/KitchenPvp.exe`。发给其他电脑时复制整个 `KitchenPvp` 文件夹。
+- **Settings → Display → Fullscreen** 使用当前显示器的原生分辨率。选 **Render quality → Full detail** 可让 3D 画面也以完整分辨率渲染。
 - 单人点 **Solo vs AI**，点击食材图标或名字选角色，再点 **Start match**。
 - 局域网联机时，房主点 **Host Game**，在房间内点 **Copy IP** 把地址发给队友。同一局域网的队友点 **Join Game**，粘贴地址后点 **Connect**（UDP 7777）。加入者点 **Ready** 后，房主即可点 **Start match now**。
 - 联机房间默认 **0 个 AI**。只有房主可以点 **+ Add AI** / **- Remove AI** 逐个添加或移除；真人与 AI 合计最多四位。真人加入占用空位时，超出容量的 AI 会减少。未使用的食材角色是不会比赛的练习靶子。单人快捷入口是明确选择与三个 AI 对战。
