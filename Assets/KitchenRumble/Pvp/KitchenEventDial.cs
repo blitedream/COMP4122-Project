@@ -72,18 +72,13 @@ namespace KitchenRumble.Pvp
             Arc(v, center, 37, 43, 360, new Color32(94,105,91,255));
             if (face != Face.Idle)
                 Arc(v, center, 37, 43, (face == Face.Warning ? -360 : 360)*progress, qte ? Color.white : accent);
-            if (qte)
-            {
-                for (int i=0; i<10; i++) Stroke(v,Bearing(i*36)*37,Bearing(i*36)*43,1.4f,Ink);
-                return;
-            }
+            if (qte) return;
             for (int i=0; i<12; i++) Stroke(v,Bearing(i*30)*32,Bearing(i*30)*34,1.6f,Cream);
             if (face == Face.Respawn) return;
             if (face == Face.Idle)
             {
-                Stroke(v,center,new Vector2(0,18),3.5f,Cream);
-                Stroke(v,center,new Vector2(12,-6),3.5f,Cream);
-                Arc(v,center,0,3,360,Cream);
+                Polygon(v, Cream, new Vector2(-4,17), new Vector2(4,17), new Vector2(2.6f,-5), new Vector2(-2.6f,-5));
+                Arc(v, new Vector2(0,-13), 0, 3.7f, 360, Cream);
                 return;
             }
             Vector2 at = new Vector2(0,14);

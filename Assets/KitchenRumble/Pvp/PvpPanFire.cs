@@ -7,7 +7,9 @@ namespace KitchenRumble.Pvp
     public sealed partial class PvpGame
     {
         const int MaxFirePatches = 4;
-        const int DouseTaps = 10;
+        const float DouseStep = .1f;
+        const float DouseGrace = .45f;
+        const float DouseDecay = .18f; // Fraction of the full ring per idle second.
         const float FlameLifetime = 3f;
         const float FireCellSize = 1f; // Each 2m KayKit floor module is a 2 by 2 checkerboard.
 
@@ -22,7 +24,17 @@ namespace KitchenRumble.Pvp
 
         [Serializable] public sealed class FireFrame
         {
-            public int[] taps = { -1, -1, -1, -1 };
+            // Value at the last press, or -1 when the player is not burning.
+            public float[] douse = { -1f, -1f, -1f, -1f };
+            public double[] pressedAt = new double[4];
+            public FireCell[] incoming = Array.Empty<FireCell>();
+            public float DouseProgress(int seat, double now)
+            {
+                float value = douse[seat];
+                if (value < 0f) return -1f;
+                double idle = Math.Max(0, now - pressedAt[seat] - DouseGrace);
+                return Mathf.Max(0f, value - (float)idle * DouseDecay);
+            }
             public FireCell[] cells = Array.Empty<FireCell>();
         }
 
@@ -43,15 +55,16 @@ namespace KitchenRumble.Pvp
             {
                 if (active && panFireFrame.cells.Length == 0) BeginPanFire(now);
                 if (active) AdvanceFireCells(now);
-                else if (panFireFrame.cells.Length != 0) panFireFrame.cells = Array.Empty<FireCell>();
+                else if (panFireFrame.cells.Length != 0)
+                    panFireFrame.cells = panFireFrame.incoming = Array.Empty<FireCell>();
                 UpdatePlayerBurns(now);
             }
             var state = net.IsServer ? panFireFrame : world?.fire;
-            if (state == null || state.taps == null) return;
+            if (state == null || state.douse == null) return;
             bool show = active;
             for (int i = 0; i < motors.Length; i++)
             {
-                bool burning = state.taps[i] >= 0;
+                bool burning = state.douse[i] >= 0;
                 if (motors[i] != null) motors[i].OnFire = burning;
                 show |= burning;
             }
@@ -87,6 +100,7 @@ namespace KitchenRumble.Pvp
                         fireDeck.Add(corner);
             }
             nextFireLaunch = now;
+            panFireFrame.incoming = new FireCell[MaxFirePatches];
             panFireFrame.cells = new FireCell[MaxFirePatches];
             int patty = session.Rules.ScorchPanContents();
             if (patty >= 0)
@@ -108,12 +122,16 @@ namespace KitchenRumble.Pvp
         {
             if (!legalFireCells.Contains(corner) || !legalFireCells.Contains(corner+Vector2Int.right)
                 || !legalFireCells.Contains(corner+Vector2Int.up) || !legalFireCells.Contains(corner+Vector2Int.one)) return false;
-            foreach (var patch in panFireFrame.cells)
+            return ClearOfPatches(corner, landing, panFireFrame.cells) && ClearOfPatches(corner, landing, panFireFrame.incoming);
+        }
+
+        bool ClearOfPatches(Vector2Int corner, bool landing, FireCell[] patches)
+        {
+            foreach (var patch in patches)
             {
                 if (patch.serial == 0) continue;
                 var separation = PatchCorner(patch.center) - corner;
                 if (Mathf.Abs(separation.x) < 2 && Mathf.Abs(separation.y) < 2) return false;
-                // Give freshly scattered patches room to develop independent fronts.
                 if (landing && separation.sqrMagnitude < 20) return false;
             }
             return true;
@@ -157,6 +175,17 @@ namespace KitchenRumble.Pvp
             var patches = panFireFrame.cells;
             for (int i=0; i<patches.Length; i++)
             {
+                var incoming = panFireFrame.incoming[i];
+                if (incoming.serial != 0)
+                {
+                    if (now >= incoming.lands)
+                    {
+                        patches[i] = incoming;
+                        panFireFrame.incoming[i] = default;
+                    }
+                    else if (now >= patches[i].expires) patches[i] = default;
+                    continue;
+                }
                 var previous = patches[i];
                 if (previous.serial == 0 || now < previous.expires) continue;
                 patches[i] = FindSpread(PatchCorner(previous.center), out var next)
@@ -165,28 +194,41 @@ namespace KitchenRumble.Pvp
                     : default;
             }
             if (now < nextFireLaunch) return;
+            double launch = nextFireLaunch;
+            nextFireLaunch = launch + (UnityEngine.Random.Range(0,2) == 0 ? 3 : 5);
             var pan = fryingPan != null ? fryingPan.position : stationSpots[1];
             int salvo = UnityEngine.Random.Range(1,3);
-            for (int i=0; i<patches.Length && salvo>0; i++)
+            for (int n=0; n<salvo; n++)
             {
-                if (patches[i].serial != 0) continue;
-                if (!FindLanding(out var corner)) break;
+                int slot = NextFireSlot();
+                if (slot < 0 || !FindLanding(out var corner)) break;
                 var center = PatchCenter(corner);
-                double launch = now + UnityEngine.Random.Range(.03f,.22f);
-                double lands = launch + Mathf.Lerp(.85f,1.4f,Vector3.Distance(pan,center)/17f);
-                patches[i] = new FireCell {serial=++flameSerial, source=pan+Vector3.up*.19f, center=center,
-                    launch=launch, lands=lands, expires=lands+FlameLifetime};
-                salvo--;
+                double flight = Mathf.Lerp(.85f,1.4f,Vector3.Distance(pan,center)/17f);
+                // Reserve a landing while the previous four tiles finish their full burn.
+                double lands = Math.Max(launch+flight, patches[slot].expires);
+                panFireFrame.incoming[slot] = new FireCell {serial=++flameSerial, source=pan+Vector3.up*.19f,
+                    center=center, launch=launch, lands=lands, expires=lands+FlameLifetime};
             }
-            nextFireLaunch = now + UnityEngine.Random.Range(.9f,1.3f);
+        }
+
+        int NextFireSlot()
+        {
+            int oldest = -1;
+            for (int i=0; i<panFireFrame.cells.Length; i++)
+            {
+                if (panFireFrame.incoming[i].serial != 0) continue;
+                if (panFireFrame.cells[i].serial == 0) return i;
+                if (oldest < 0 || panFireFrame.cells[i].expires < panFireFrame.cells[oldest].expires) oldest = i;
+            }
+            return oldest;
         }
 
         void UpdatePlayerBurns(double now)
         {
             for (int i=0; i<motors.Length; i++)
             {
-                if (!session.State.IsParticipant(i) || Binned(i) || motors[i] == null) {panFireFrame.taps[i]=-1;continue;}
-                if (panFireFrame.taps[i] >= 0)
+                if (!session.State.IsParticipant(i) || Binned(i) || motors[i] == null) {panFireFrame.douse[i]=-1;continue;}
+                if (panFireFrame.douse[i] >= 0)
                 {
                     if (session.State.bots[i] && now >= botDouseAt[i])
                     {
@@ -205,7 +247,7 @@ namespace KitchenRumble.Pvp
                     if (c.serial == 0 || now < c.lands || now >= c.expires) continue;
                     if (Mathf.Abs(body.center.x-c.center.x) >= FirePatchWidth*.5f+body.extents.x ||
                         Mathf.Abs(body.center.z-c.center.z) >= FirePatchWidth*.5f+body.extents.z) continue;
-                    panFireFrame.taps[i] = 0;
+                    panFireFrame.douse[i] = 0;
                     botDouseAt[i] = now + .65;
                     break;
                 }
@@ -214,18 +256,22 @@ namespace KitchenRumble.Pvp
 
         void ExtinguishTap(int slot)
         {
-            if (panFireFrame.taps[slot] < 0) return;
-            if (++panFireFrame.taps[slot] < DouseTaps) return;
-            panFireFrame.taps[slot] = -1;
-            safeFromFireUntil[slot] = Time.timeAsDouble + 1.5;
+            if (panFireFrame.douse[slot] < 0) return;
+            double now = Time.timeAsDouble;
+            float progress = panFireFrame.DouseProgress(slot, now) + DouseStep;
+            panFireFrame.pressedAt[slot] = now;
+            panFireFrame.douse[slot] = progress;
+            if (progress < 1f - .00001f) return;
+            panFireFrame.douse[slot] = -1;
+            safeFromFireUntil[slot] = now + 1.5;
         }
 
         void ClearPanFire()
         {
-            panFireFrame.cells = Array.Empty<FireCell>();
+            panFireFrame.cells = panFireFrame.incoming = Array.Empty<FireCell>();
             for (int i=0; i<motors.Length; i++)
             {
-                panFireFrame.taps[i] = -1;
+                panFireFrame.douse[i] = -1;
                 if (motors[i] != null) motors[i].OnFire = false;
             }
             if (fireDisplay != null) {Destroy(fireDisplay.gameObject);fireDisplay=null;}

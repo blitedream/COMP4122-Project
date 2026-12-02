@@ -11,6 +11,9 @@ namespace KitchenRumble.Pvp
         RectTransform hudRoot;
         RawImage[] burgerLayers;
         bool[] burgerLit;
+        float[] layerPulseUntil;
+        const float LayerPulseSeconds = .34f;
+        float showServedLayersUntil;
         RectTransform[] hitFills;
         BoxCollider[] hitBodies;
         Camera hitCamera;
@@ -18,8 +21,6 @@ namespace KitchenRumble.Pvp
         int[] shownHits;
         RectTransform dashRoot;
         RawImage dashFill;
-        Text hudMessage;
-        string shownMessage = "";
         Text[] scoreCounts;
         Text scoreClock;
         GameObject countRoot;
@@ -28,7 +29,7 @@ namespace KitchenRumble.Pvp
 
         int displayedCredits;
         float creditFlashUntil;
-        Text plateProgress, actionHint;
+        Text plateProgress;
 
         readonly float[] plateSurface = new float[4];
         static readonly Color[] ServingColors = {
@@ -125,25 +126,7 @@ namespace KitchenRumble.Pvp
             if (over) return;
             UpdateScores();
             var player = world.players[local];
-            actionHint.text = world.over || intro || player.respawnAt>0 ? ""
-                : player.carry>=0 ? "Q   Throw rival     /     E   Use bin"
-                : player.held>=0 ? "E   Use station or plate     /     Q   Throw"
-                : PvpWeaponCatalog.Name(equippedWeapons[local])+"    /    1–4 Switch    /    F Throw weapon    /    E Pick up";
-            if (player.burgers > displayedCredits) creditFlashUntil = Time.unscaledTime + 2.5f;
-            displayedCredits = player.burgers;
-            int filled = 0;
-            for (int layer = 0; layer < 4; layer++)
-            {
-                if (player.plate[layer]) filled++;
-                bool lit = world.players[local].plate[layer];
-                if (burgerLit[layer] == lit) continue;
-                burgerLit[layer] = lit;
-                int height = layer == 0 ? 25 : 18;
-                burgerLayers[layer].texture = KitchenUi.Icon(layer, lit, Mathf.RoundToInt(burgerWidth), height);
-            }
-            plateProgress.text = Time.unscaledTime < creditFlashUntil
-                ? "SERVED   +1 CREDIT"
-                : "YOUR PLATE   " + filled + "/4";
+            DrawBurgerProgress(player);
             for (int slot = 0; slot < motors.Length; slot++)
             {
                 if (hitFills[slot] == null) continue;
@@ -152,13 +135,6 @@ namespace KitchenRumble.Pvp
                 shownHits[slot] = hits;
                 float amount = hits / (float)Mathf.Max(1, session.settings.hitsToDrop);
                 hitFills[slot].anchorMax = new Vector2(Mathf.Clamp01(amount),1f);
-            }
-            string message = world.feedback != null ? world.feedback[local] : "";
-            if (message == null) message = "";
-            if (shownMessage != message)
-            {
-                shownMessage = message;
-                hudMessage.text = message;
             }
             var motor = motors[local];
             bool charging = !world.over && world.winner < 0 && world.players[local].held < 0 && motor != null && motor.IsCharging;
@@ -169,6 +145,66 @@ namespace KitchenRumble.Pvp
                 if (Mathf.Abs(dashFill.rectTransform.sizeDelta.x - width) > .5f)
                     dashFill.rectTransform.sizeDelta = new Vector2(width, 14f);
             }
+        }
+
+        void DrawBurgerProgress(PlayerState player)
+        {
+            float now = Time.unscaledTime;
+            int filled = 0;
+            foreach (bool placed in player.plate) if (placed) filled++;
+            if (player.burgers > displayedCredits)
+            {
+                // The host clears the plate on the same tick that it awards the credit.
+                showServedLayersUntil = now + .55f;
+                creditFlashUntil = now + 1.4f;
+                displayedCredits = player.burgers;
+            }
+            if (filled > 0) showServedLayersUntil = 0f;
+            for (int i = 0; i < burgerLayers.Length; i++)
+            {
+                var layer = KitchenUi.PlateLayers[i];
+                bool lit = now < showServedLayersUntil || player.plate[(int)layer.ingredient];
+                if (burgerLit[i] != lit)
+                {
+                    burgerLit[i] = lit;
+                    burgerLayers[i].uvRect = layer.AtlasRect(i, lit);
+                    layerPulseUntil[i] = lit ? now + LayerPulseSeconds : 0f;
+                }
+                float remaining = Mathf.Clamp01((layerPulseUntil[i] - now) / LayerPulseSeconds);
+                burgerLayers[i].rectTransform.localScale = Vector3.one * (1f + .18f * Mathf.Sin(remaining * Mathf.PI));
+            }
+            plateProgress.text = now < creditFlashUntil && filled == 0 ? "SERVED   +1 CREDIT" : "YOUR PLATE   " + filled + "/4";
+        }
+
+        void BuildBurgerProgress()
+        {
+            var atlas = Resources.Load<Texture2D>("PlateLayers");
+            var layers = KitchenUi.PlateLayers;
+            burgerLayers = new RawImage[layers.Length];
+            burgerLit = new bool[layers.Length];
+            layerPulseUntil = new float[layers.Length];
+            displayedCredits = world.players[local].burgers;
+            float y = burgerPosition.y;
+            for (int i = layers.Length - 1; i >= 0; i--)
+            {
+                var layer = layers[i];
+                float height = layer.height * burgerWidth / KitchenUi.LayerWidth;
+                var image = Image(hudRoot, layer.name, burgerWidth, height, Color.white);
+                var rect = image.rectTransform;
+                rect.anchorMin = rect.anchorMax = Vector2.zero;
+                rect.anchoredPosition = new Vector2(burgerPosition.x + burgerWidth / 2f, y + height / 2f);
+                image.texture = atlas;
+                image.uvRect = layer.AtlasRect(i, false);
+                burgerLayers[i] = image;
+                y += height + 2.5f;
+            }
+            var font = Resources.Load<Font>("LilitaOne-Regular") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            plateProgress = ScoreText(hudRoot, "Plate progress", "", font, 19);
+            plateProgress.alignment = TextAnchor.MiddleLeft;
+            var label = plateProgress.rectTransform;
+            label.anchorMin = label.anchorMax = label.pivot = Vector2.zero;
+            label.anchoredPosition = new Vector2(burgerPosition.x + 2f, y);
+            label.sizeDelta = new Vector2(210f, 24f);
         }
 
         void BuildHud()
@@ -188,30 +224,7 @@ namespace KitchenRumble.Pvp
             scaler.referenceResolution = new Vector2(1280, 720);
             scaler.matchWidthOrHeight = .5f;
             hudRoot = rootObject.GetComponent<RectTransform>();
-            burgerLayers = new RawImage[4];
-            burgerLit = new bool[4];
-            for (int layer = 0; layer < 4; layer++) burgerLit[layer] = !world.players[local].plate[layer];
-            for (int layer = 3; layer >= 0; layer--)
-            {
-                int height = layer == 0 ? 25 : 18;
-                var image = Image(hudRoot, "Burger " + layer, burgerWidth, height, Color.white);
-                image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0f, 0f);
-                image.rectTransform.pivot = new Vector2(0f, 0f);
-                image.rectTransform.anchoredPosition = new Vector2(burgerPosition.x, burgerPosition.y + layer * 20f);
-                burgerLayers[layer] = image;
-            }
-            plateProgress = ScoreText(hudRoot, "Plate progress", "", Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 18);
-            plateProgress.alignment = TextAnchor.MiddleLeft;
-            var progressRect = plateProgress.rectTransform;
-            progressRect.anchorMin = progressRect.anchorMax = progressRect.pivot = Vector2.zero;
-            progressRect.anchoredPosition = burgerPosition + Vector2.up * 84f;
-            progressRect.sizeDelta = new Vector2(240f, 28f);
-            actionHint = ScoreText(hudRoot, "Actions", "", Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), 16);
-            actionHint.alignment = TextAnchor.MiddleRight;
-            var hintRect = actionHint.rectTransform;
-            hintRect.anchorMin = hintRect.anchorMax = hintRect.pivot = new Vector2(1f,0f);
-            hintRect.anchoredPosition = new Vector2(-14f,34f);
-            hintRect.sizeDelta = new Vector2(490f,28f);
+            BuildBurgerProgress();
             BuildHitBars();
             var dash = Image(hudRoot, "Dash", 260f, 18f, new Color(.07f, .08f, .09f, .95f));
             dash.rectTransform.anchorMin = dash.rectTransform.anchorMax = new Vector2(.5f, 0f);
@@ -223,37 +236,6 @@ namespace KitchenRumble.Pvp
             dashFill.rectTransform.pivot = new Vector2(0f, .5f);
             dashFill.rectTransform.anchoredPosition = new Vector2(2f, 0f);
             dashRoot.gameObject.SetActive(false);
-            var messageObject = new GameObject("Message", typeof(RectTransform), typeof(Text));
-            messageObject.transform.SetParent(hudRoot, false);
-            var messageRect = messageObject.GetComponent<RectTransform>();
-            messageRect.anchorMin = new Vector2(.5f, 0f);
-            messageRect.anchorMax = new Vector2(.5f, .5f);
-            messageRect.pivot = new Vector2(.5f, 0f);
-            messageRect.sizeDelta = new Vector2(640f, 90f);
-            messageRect.anchoredPosition = new Vector2(0f, 24f);
-            hudMessage = messageObject.GetComponent<Text>();
-            hudMessage.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            hudMessage.fontSize = 18;
-            hudMessage.alignment = TextAnchor.LowerCenter;
-            hudMessage.color = Color.white;
-            hudMessage.raycastTarget = false;
-            hudMessage.horizontalOverflow = HorizontalWrapMode.Overflow;
-            hudMessage.verticalOverflow = VerticalWrapMode.Overflow;
-            var creditObject = new GameObject("Music credit", typeof(RectTransform), typeof(Text));
-            creditObject.transform.SetParent(hudRoot, false);
-            var creditRect = creditObject.GetComponent<RectTransform>();
-            creditRect.anchorMin = creditRect.anchorMax = new Vector2(1f, 0f);
-            creditRect.pivot = new Vector2(1f, 0f);
-            creditRect.sizeDelta = new Vector2(760f, 20f);
-            creditRect.anchoredPosition = new Vector2(-12f, 8f);
-            var credit = creditObject.GetComponent<Text>();
-            credit.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            credit.fontSize = 11;
-            credit.alignment = TextAnchor.LowerRight;
-            credit.color = new Color(1f, 1f, 1f, .5f);
-            credit.raycastTarget = false;
-            credit.horizontalOverflow = HorizontalWrapMode.Overflow;
-            credit.text = PvpCredits.ShortLine;
             BuildScores();
         }
 

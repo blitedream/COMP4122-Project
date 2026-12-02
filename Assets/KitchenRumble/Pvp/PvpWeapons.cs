@@ -10,6 +10,9 @@ namespace KitchenRumble.Pvp
             public Quaternion spatulaRotation, bladeRotation;
             public Vector3 gripScale;
             public Renderer[] originalBlade;
+            public Transform inspectionArt;
+            public int inspectionSkin = -1;
+            public Vector3 inspectionCenter;
             public readonly GameObject[] models = new GameObject[PvpWeaponCatalog.Count];
 
             // All four skins trace the original blade throughout the same swing, including mid-turn swaps.
@@ -88,7 +91,27 @@ namespace KitchenRumble.Pvp
 
         void DrawWeapon(int slot, bool visible)
         {
-            foreach (var mount in weaponMounts[slot]) mount.Show(equippedWeapons[slot], visible);
+            double start = net.IsServer ? inspectStarted[slot] : world.actors[slot].inspectStarted;
+            float age = (float)(WeaponPresentationTime - start);
+            bool swapping = start > 0 && !intro && !RoundOver;
+            bool swapped = net.IsServer ? handsSwapped[slot] : world.actors[slot].handsSwapped;
+            int skin = equippedWeapons[slot];
+            var mounts = weaponMounts[slot];
+            for (int i = 0; i < mounts.Length; i++)
+            {
+                var mount = mounts[i];
+                // Keep each displayed blade's identity when it changes hands, including during later swings.
+                bool drawCopy = swapping || swapped || mount.inspectionArt != null && mount.inspectionSkin == skin;
+                if (drawCopy && visible && !Application.isBatchMode)
+                {
+                    int opposite = mounts.Length == 2 ? 1-i : i;
+                    var source = mounts[swapped ? opposite : i].pivot.transform;
+                    var target = mounts[swapped ? i : opposite].pivot.transform;
+                    PoseInspectedWeapon(mount, skin, motors[slot].transform, source, target, swapping ? age : 0);
+                }
+                else if (mount.inspectionArt != null && mount.inspectionArt.gameObject.activeSelf) mount.inspectionArt.gameObject.SetActive(false);
+                mount.Show(skin, visible && (mount.inspectionArt == null || !mount.inspectionArt.gameObject.activeSelf));
+            }
         }
 
         void SetWeapon(int slot, int weapon)

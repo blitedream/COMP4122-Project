@@ -8,9 +8,10 @@ namespace KitchenRumble.Pvp
         const float CalloutLifetime = 2.4f;
         RectTransform eventLayer;
         KitchenEventDial eventDial, extinguishDial, respawnDial;
-        Text eventTitle, eventClock, warningBanner, extinguishCount, respawnNumber;
+        Text eventTitle, eventClock, warningBanner, respawnNumber;
         int lastRespawnSecond;
-        int previousTaps = -1;
+        float visibleDouse = -1f;
+        float dousedAt = -10f;
         float lastTapAt = -10f;
         KitchenEventDial.Face lastFace;
         static readonly Color32 WarningGold = new Color32(255,201,91,255);
@@ -56,8 +57,7 @@ namespace KitchenRumble.Pvp
             extinguishDial = MakeDial(eventLayer, "Extinguish prompt", 84);
             var qte = extinguishDial.rectTransform;
             qte.anchoredPosition = Vector2.zero;
-            DialText(qte, "Tap key", font, 34, Vector2.up*5, new Vector2(52,40)).text = "H";
-            extinguishCount = DialText(qte, "Taps", font, 15, Vector2.down*18, new Vector2(60,20));
+            DialText(qte, "Tap key", font, 34, Vector2.zero, new Vector2(52,40)).text = "H";
             DialText(qte, "Extinguish action", font, 23, Vector2.down*57, new Vector2(240,32)).text = "Tap H to put out fire";
             qte.gameObject.SetActive(false);
 
@@ -149,8 +149,8 @@ namespace KitchenRumble.Pvp
                 lastRespawnSecond = second;
                 respawnDial.SetFace(KitchenEventDial.Face.Respawn, KitchenEventKind.None, WarningGold, remaining / MatchRules.RespawnSeconds);
             }
-            int taps = LocalFireTaps;
-            bool announce = !respawning && face == KitchenEventDial.Face.Warning && warning >= MatchRules.WarningSeconds - 2.8f && taps < 0;
+            float progressToDouse = LocalDouseProgress;
+            bool announce = !respawning && face == KitchenEventDial.Face.Warning && warning >= MatchRules.WarningSeconds - 2.8f && progressToDouse < 0;
             if (warningBanner.gameObject.activeSelf != announce) warningBanner.gameObject.SetActive(announce);
             if (announce)
             {
@@ -159,29 +159,28 @@ namespace KitchenRumble.Pvp
             }
             if (respawning)
             {
-                previousTaps = -1;
+                visibleDouse = -1f;
+                dousedAt = -10f;
                 lastTapAt = -10f;
                 if (extinguishDial.gameObject.activeSelf) extinguishDial.gameObject.SetActive(false);
             }
-            else DrawExtinguishPrompt(taps);
+            else DrawExtinguishPrompt(progressToDouse);
         }
 
-        void DrawExtinguishPrompt(int taps)
+        void DrawExtinguishPrompt(float progress)
         {
-            if (taps != previousTaps)
-            {
-                if (taps > 0 || (taps < 0 && previousTaps == 9 && !Binned(local))) lastTapAt = Time.unscaledTime;
-                if (taps >= 0) extinguishCount.text = taps + " / 10";
-                else if (previousTaps == 9) extinguishCount.text = "10 / 10";
-                previousTaps = taps;
-            }
-            float sinceTap = Time.unscaledTime - lastTapAt;
-            bool completed = taps < 0 && extinguishCount.text == "10 / 10" && sinceTap < .22f;
-            bool visible = taps >= 0 || completed;
+            float now = Time.unscaledTime;
+            if (progress < 0 && visibleDouse >= 0) dousedAt = now;
+            visibleDouse = progress < 0 ? -1f : Mathf.MoveTowards(Mathf.Max(0f,visibleDouse), progress, Time.unscaledDeltaTime * 1.35f);
+            bool visible = progress >= 0 || now - dousedAt < .17f;
             if (extinguishDial.gameObject.activeSelf != visible) extinguishDial.gameObject.SetActive(visible);
             if (!visible) return;
-            extinguishDial.SetFace(KitchenEventDial.Face.Extinguish, KitchenEventKind.None, Color.white, completed ? 1f : taps / 10f);
-            extinguishDial.rectTransform.localScale = Vector3.one * (1f + .075f * Mathf.Clamp01(1f - sinceTap / .14f));
+            extinguishDial.SetFace(KitchenEventDial.Face.Extinguish, KitchenEventKind.None, Color.white, progress < 0 ? 1f : visibleDouse);
+            float t = Mathf.Clamp01((now - lastTapAt) / .16f);
+            float kick = (1f-t) * (1f-t);
+            var rect = extinguishDial.rectTransform;
+            rect.anchoredPosition = kick * new Vector2(Mathf.Cos(t*13.5f)*4f, Mathf.Sin(t*17f)*2.5f);
+            rect.localRotation = Quaternion.Euler(0f,0f,-2f*kick*Mathf.Cos(t*13.5f));
         }
 
         void AlignEventHeads()

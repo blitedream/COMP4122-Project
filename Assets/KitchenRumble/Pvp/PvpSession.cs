@@ -394,13 +394,7 @@ namespace KitchenRumble.Pvp
                 DrawOverlay(Screen.width / scale, Screen.height / scale);
                 GUI.matrix=previous;return;
             }
-            if (tutorial != null) { GUI.matrix=previous;return; }
-            if(State.running && !MatchMenuOpen)
-            {
-                if(Cursor.lockState==CursorLockMode.Locked)GUI.Box(new Rect(right,16,205,42),"Esc - Settings");
-                else if(PanelButton(new Rect(right,16,205,52),"Settings"))OpenOverlay();
-                GUI.matrix=previous;return;
-            }
+            if (tutorial != null || (State.running && !MatchMenuOpen)) { GUI.matrix=previous;return; }
             if (soloSetup || joinForm || manager.IsListening || State.aborted)
             {
                 float roomScale = Mathf.Min(Screen.width / 952f, Screen.height / 634f, Mathf.Max(1f, Screen.height / 1000f));

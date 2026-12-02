@@ -26,10 +26,11 @@ namespace KitchenRumble.Pvp
         public void Present(PvpGame.FireFrame state, ThirdPersonController[] actors, double now)
         {
             var cells = state.cells;
-            if (cells != null && cells.Length > plumes.Length) System.Array.Resize(ref plumes,cells.Length);
+            int count = cells.Length + state.incoming.Length;
+            if (count > plumes.Length) System.Array.Resize(ref plumes,count);
             for (int i=0; i<plumes.Length; i++)
             {
-                var c = cells != null && i<cells.Length ? cells[i] : default;
+                var c = i < cells.Length ? cells[i] : i < count ? state.incoming[i-cells.Length] : default;
                 var p = plumes[i];
                 if (c.serial == 0 || now < c.launch || now >= c.expires)
                 {
@@ -83,7 +84,7 @@ namespace KitchenRumble.Pvp
             }
             for (int i=0; i<actors.Length; i++)
             {
-                bool burn = state.taps[i]>=0 && actors[i]!=null;
+                bool burn = state.douse[i]>=0 && actors[i]!=null;
                 if (burn && coats[i]==null)
                 {
                     var collar = new GameObject("Fire on "+actors[i].name).transform;

@@ -52,11 +52,7 @@ namespace KitchenRumble.Pvp
             {
                 // Only the host has every collision shell during initial scene binding.
                 var stove=bins[1];
-                Vector3 shift=world.stoveBinHome-stove.home;
-                stove.home=world.stoveBinHome;
-                stove.homeMouth.center+=shift;
-                stove.modelOrigin+=shift;
-                stove.markerOrigin+=shift;
+                SetStoveBinHome(world.stoveBinHome);
                 PoseBin(stove);
             }
             if (net.IsServer && active && binCells == null) BuildBinGrid();
@@ -68,7 +64,7 @@ namespace KitchenRumble.Pvp
                 {
                     if (active && !bin.frame.active)
                     {
-                        bin.frame = new BinEventFrame {active=true, feet=bin.home, yaw=index==0?-90:90};
+                        bin.frame = new BinEventFrame {active=true, feet=bin.home, yaw=index==0?-90:Mathf.Atan2(tableCenter.x-bin.home.x,tableCenter.z-bin.home.z)*Mathf.Rad2Deg};
                         bin.patrolStop=index*2;
                         bin.route.Clear();
                         bin.waitUntil=0;
@@ -261,10 +257,12 @@ namespace KitchenRumble.Pvp
             return true;
         }
 
-        bool BinFits(Vector3 feet)
+        bool BinFits(Vector3 feet) => BinFits(feet,bins[1].homeMouth.extents);
+
+        bool BinFits(Vector3 feet,Vector3 stoveExtents)
         {
-            var mouth=bins[0].homeMouth;
-            var half=new Vector3(mouth.extents.x/.62f,mouth.extents.y/.72f+.30f,mouth.extents.z/.62f);
+            var extents=Vector3.Max(bins[0].homeMouth.extents,stoveExtents);
+            var half=new Vector3(extents.x/.62f,extents.y/.72f+.30f,extents.z/.62f);
             int count=Physics.OverlapBoxNonAlloc(feet+Vector3.up*(half.y+.11f),half,binWalls,
                 Quaternion.identity,~0,QueryTriggerInteraction.Ignore);
             for(int i=0;i<count;i++)if(IsBinWall(binWalls[i]))return false;

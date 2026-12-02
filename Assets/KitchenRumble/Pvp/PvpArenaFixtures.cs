@@ -29,12 +29,10 @@ namespace KitchenRumble.Pvp
             LocateHazards();
             var stove=bins[1];
             stove.home=FindStoveBinSite(original);
-            Vector3 offset=stove.home-original.home;
-            stove.homeMouth=original.homeMouth;
-            stove.homeMouth.center+=offset;
+            original.modelOrigin=original.model.position;
             stove.model=Instantiate(original.model,original.model.parent);
             stove.model.name="Stove TrashCan";
-            stove.model.position=original.model.position+offset;
+            SetStoveBinHome(stove.home);
             foreach(var fixture in bins)
             {
                 fixture.mouth=fixture.homeMouth;
@@ -174,6 +172,34 @@ namespace KitchenRumble.Pvp
             return fallback;
         }
 
+        // The FBX's pedal faces local -Y. The upright fallback's lid hinges at +Z.
+        float StoveBinTurn(Vector3 home)
+        {
+            var template=bins[0].model;
+            Vector3 front=template.TransformDirection(template.name=="TrashCan" ? Vector3.down : Vector3.back);
+            return Vector3.SignedAngle(Vector3.ProjectOnPlane(front,Vector3.up),
+                Vector3.ProjectOnPlane(tableCenter-home,Vector3.up),Vector3.up);
+        }
+
+        static Vector3 TurnedFootprint(Vector3 size,float angle)
+        {
+            float yaw=angle*Mathf.Deg2Rad, c=Mathf.Abs(Mathf.Cos(yaw)), s=Mathf.Abs(Mathf.Sin(yaw));
+            return new Vector3(c*size.x+s*size.z,size.y,s*size.x+c*size.z);
+        }
+
+        void SetStoveBinHome(Vector3 home)
+        {
+            var original=bins[0]; var stove=bins[1];
+            float angle=StoveBinTurn(home);
+            var turn=Quaternion.AngleAxis(angle,Vector3.up);
+            stove.home=home;
+            stove.homeMouth=new Bounds(home+turn*(original.homeMouth.center-original.home),
+                TurnedFootprint(original.homeMouth.size,angle));
+            stove.modelOrigin=home+turn*(original.modelOrigin-original.home);
+            stove.model.SetPositionAndRotation(stove.modelOrigin,turn*original.model.rotation);
+            stove.markerOrigin=new Vector3(home.x,stove.homeMouth.max.y+.65f,home.z);
+        }
+
         Vector3 FindStoveBinSite(ArenaBin original)
         {
             var pan=stationSpots[1];
@@ -187,10 +213,11 @@ namespace KitchenRumble.Pvp
             {
                 Vector3 feet=new Vector3(x,original.home.y,z);
                 Vector3 fromPan=Vector3.ProjectOnPlane(feet-pan,Vector3.up);
-                float score=fromPan.sqrMagnitude
-                    + Mathf.Pow(Mathf.Max(0,1.8f-Mathf.Abs(Vector3.Dot(fromPan,side))),2)*5f
-                    + Mathf.Pow(Mathf.Max(0,1.4f-Vector3.Dot(fromPan,toward)),2)*3f;
-                if(score>=bestScore || (feet-original.home).sqrMagnitude<9f || !BinFits(feet))continue;
+                float lateral=Mathf.Abs(Vector3.Dot(fromPan,side));
+                float depth=Vector3.Dot(fromPan,toward);
+                // Reserve the approach to the pan. Prefer either side, slightly toward the aisle.
+                float score=Mathf.Pow(lateral-3.25f,2)+2.2f*Mathf.Pow(depth-.75f,2);
+                if(score>=bestScore || (feet-original.home).sqrMagnitude<9f || !BinFits(feet,TurnedFootprint(original.homeMouth.extents,StoveBinTurn(feet))))continue;
                 bool supported=false;
                 foreach(var hit in Physics.RaycastAll(feet+Vector3.up*.4f,Vector3.down,.85f,~0,QueryTriggerInteraction.Ignore))
                     if(hit.normal.y>.8f && IsBinWall(hit.collider)){supported=true;break;}

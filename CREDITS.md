@@ -12,8 +12,8 @@ https://creativecommons.org/licenses/by/4.0/
 - Edit: decoded to 48 kHz / 24-bit stereo, silence trimmed, and a 0.9 s
   tail-to-head crossfade applied so the lobby loop has no gap or click.
   No other musical changes were made.
-- Attribution is also available in game: **CREDITS** on the lobby screen,
-  the persistent lobby footer, and the match HUD credit line.
+- Attribution is also available in game: **CREDITS** on the lobby screen and
+  the persistent lobby footer.
 
 ## Sound design
 
