@@ -40,6 +40,7 @@ namespace KitchenRumble.Pvp
         string address = "";
         bool joinForm, focusAddress, leaving;
         public bool MatchMenuOpen { get; private set; }
+        SaladTutorial tutorial;
         float connectDeadline;
         readonly System.Collections.Generic.Dictionary<ulong,bool> readiness = new System.Collections.Generic.Dictionary<ulong,bool>();
         bool handlers, smoke, autoReady, smokeSucceeded; float smokeEnd;
@@ -214,12 +215,13 @@ namespace KitchenRumble.Pvp
         {
             if (lobbyView != null)
             {
-                bool show = !OverlayOpen && !soloSetup && !joinForm && !leaving && !manager.IsListening && !State.aborted;
+                bool show = tutorial == null && !OverlayOpen && !soloSetup && !joinForm && !leaving && !manager.IsListening && !State.aborted;
+                bool enableEvents = show || (tutorial != null && !OverlayOpen && !leaving);
                 if (uiEvents == null) uiEvents = FindFirstObjectByType<EventSystem>(FindObjectsInactive.Include);
-                if (uiEvents != null && uiEvents.gameObject.activeSelf != show)
+                if (uiEvents != null && uiEvents.gameObject.activeSelf != enableEvents)
                 {
-                    if (!show) uiEvents.SetSelectedGameObject(null);
-                    uiEvents.gameObject.SetActive(show);
+                    if (!enableEvents) uiEvents.SetSelectedGameObject(null);
+                    uiEvents.gameObject.SetActive(enableEvents);
                 }
                 if (lobbyView.gameObject.activeSelf != show)
                 {
@@ -255,6 +257,21 @@ namespace KitchenRumble.Pvp
             {Debug.Log(smokeSucceeded?"[PVP] SESSION SMOKE PASS":"[PVP] SESSION SMOKE FAIL");Application.Quit(smokeSucceeded?0:2);}
         }
         public void SetAddress(string value) { address = value; }
+        public void StartSaladTutorial()
+        {
+            if (tutorial != null || leaving || OverlayOpen || soloSetup || joinForm || manager.IsListening || State.aborted) return;
+            lobbyView.gameObject.SetActive(false);
+            KitchenAudio.PlayUiStart();
+            KitchenAudio.Instance?.FadeMusicOut();
+            tutorial = new GameObject("Salad school").AddComponent<SaladTutorial>();
+            tutorial.Begin(this);
+        }
+
+        internal void ExitSaladTutorial()
+        {
+            if (tutorial != null) ReturnHome();
+        }
+
         public void StartSolo()
         {
             connectionError=null;
@@ -351,6 +368,7 @@ namespace KitchenRumble.Pvp
                 DrawOverlay(Screen.width / scale, Screen.height / scale);
                 GUI.matrix=previous;return;
             }
+            if (tutorial != null) { GUI.matrix=previous;return; }
             if(State.running && !MatchMenuOpen)
             {
                 if(Cursor.lockState==CursorLockMode.Locked)GUI.Box(new Rect(right,16,205,42),"Esc - Settings");

@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af73059c2a2746fc8a69fb0803e9afda, type: 3}
+  m_Name: SaladTutorialAssets
+  m_EditorClassIdentifier: Assembly-CSharp::KitchenRumble.Pvp.SaladTutorialAssets
+  lettuce: {fileID: 919132149155446097, guid: a4749d1e163ccd14ca870057713fdfeb, type: 3}
+  tomato: {fileID: 919132149155446097, guid: 54edefc46e85162498179bdbe7ab4aaf, type: 3}
+  choppedLettuce: {fileID: 919132149155446097, guid: 56478a9ed102abb46b2b0c59b902e7f0, type: 3}
+  slicedTomato: {fileID: 919132149155446097, guid: 8d43a9f4296c23b4ba433c29e78206c1, type: 3}
+  tomatoSlice: {fileID: 919132149155446097, guid: 6e0d08d89aa10004196f52126beb0258, type: 3}
+  cuttingBoard: {fileID: 919132149155446097, guid: 5b87d5f821fd5e5499108530a0dfcaf5, type: 3}
+  saladBowl: {fileID: 919132149155446097, guid: 0590d3ec1cd832545822f11001ea5a31, type: 3}
+  knife: {fileID: 919132149155446097, guid: 6097788a0eb946440b76530596c59fda, type: 3}
+  crate: {fileID: 919132149155446097, guid: 9382fe7827cc82a478bcbf121291fe2c, type: 3}
+  fridge: {fileID: 919132149155446097, guid: a07efc21135c36f4e8ebf28451f11bf2, type: 3}
+  stove: {fileID: 919132149155446097, guid: 835276746cae9c44db4371ec56631aad, type: 3}
+  hood: {fileID: 919132149155446097, guid: 3d906f6c310624148acad7531420c506, type: 3}
+  sink: {fileID: 919132149155446097, guid: e961f99a3caabcc4490d6840312b5379, type: 3}
+  shelf: {fileID: 919132149155446097, guid: 3561633542b8893479969b9b928b2aef, type: 3}
+  jar: {fileID: 919132149155446097, guid: 86af788bc6a47bc48934aa7b762311eb, type: 3}
+  plates: {fileID: 919132149155446097, guid: 8bf5aeb7df2a1b94c9e4d2dd0be28ec1, type: 3}
+  trim: {fileID: 2100000, guid: 7901256c86414f2b9afaa02f5a840194, type: 2}
