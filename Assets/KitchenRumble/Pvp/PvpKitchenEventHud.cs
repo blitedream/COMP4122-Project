@@ -47,7 +47,7 @@ namespace KitchenRumble.Pvp
             var dialRect = eventDial.rectTransform;
             dialRect.anchorMin = dialRect.anchorMax = Vector2.up;
             dialRect.anchoredPosition = new Vector2(65, -60);
-            eventClock = DialText(dialRect, "Time remaining", font, 28, new Vector2(0,-10), new Vector2(62,35));
+            eventClock = DialText(dialRect, "Time remaining", font, 26, new Vector2(0,-22), new Vector2(62,32));
             eventTitle = DialText(dialRect, "Event", font, 19, new Vector2(4,-56), new Vector2(145,26));
             warningBanner = DialText(eventLayer, "Incoming announcement", font, 35, Vector2.up*32f, new Vector2(620,56));
             warningBanner.color = new Color32(255,231,166,255);

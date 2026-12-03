@@ -92,7 +92,7 @@ namespace KitchenRumble.Pvp
             Vector2 at = new Vector2(0,14);
             if (face == Face.Warning)
             {
-                Clock(v, new Vector2(0f, 22f), .55f, Cream);
+                Clock(v, new Vector2(0f, 8f), .9f, Cream);
                 return;
             }
             switch (kind)
