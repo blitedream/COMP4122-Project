@@ -1,0 +1,178 @@
+[
+  {
+    "n": 9,
+    "start": 35.25,
+    "end": 38.05,
+    "speaker": "Tomato",
+    "line": "Right. Godhood. First, lunch.",
+    "action": "Tomato spots Bun."
+  },
+  {
+    "n": 10,
+    "start": 41.35,
+    "end": 43.7,
+    "speaker": "Tomato",
+    "line": "Huh. Bread can run?",
+    "action": "Bun bolts."
+  },
+  {
+    "n": 11,
+    "start": 48.4,
+    "end": 51.55,
+    "speaker": "Tomato",
+    "line": "Ow! That was my good side!",
+    "action": "A tomato slice drops."
+  },
+  {
+    "n": 12,
+    "start": 54.68,
+    "end": 57,
+    "speaker": "Tomato",
+    "line": "Oh, help yourself, Cheese.",
+    "action": "Cheese grabs the slice."
+  },
+  {
+    "n": 13,
+    "start": 57.32,
+    "end": 59.65,
+    "speaker": "Tomato",
+    "line": "I was being polite!",
+    "action": "Tomato and Bun give chase."
+  },
+  {
+    "n": 14,
+    "start": 62.05,
+    "end": 64.2,
+    "speaker": "Tomato",
+    "line": "Okay. Toast. Sear.",
+    "action": "Bun in the oven, patty in the pan."
+  },
+  {
+    "n": 15,
+    "start": 64.31,
+    "end": 66.6,
+    "speaker": "Tomato",
+    "line": "Torch. Rinse. Look at us!",
+    "action": "Cheese gets torched, tomato rinsed."
+  },
+  {
+    "n": 16,
+    "start": 70.91,
+    "end": 73.7,
+    "speaker": "Tomato",
+    "line": "Hang on. Who's watching the pan?",
+    "action": "Someone takes the patty."
+  },
+  {
+    "n": 17,
+    "start": 75.02,
+    "end": 77.83,
+    "speaker": "Patty",
+    "line": "Did you... eat me?",
+    "action": "Patty and Bun exchange a look."
+  },
+  {
+    "n": 18,
+    "start": 81.02,
+    "end": 83.42,
+    "speaker": "Bun",
+    "line": "Hey, watch this!",
+    "action": "Bun twirls both blades."
+  },
+  {
+    "n": 19,
+    "start": 84.7,
+    "end": 86.62,
+    "speaker": "Bun",
+    "line": "Whoa! Put me down!",
+    "action": "Patty scoops up Bun."
+  },
+  {
+    "n": 20,
+    "start": 87.35,
+    "end": 89.73,
+    "speaker": "Bun",
+    "line": "I meant on the floor.",
+    "action": "Patty throws Bun into the bin."
+  },
+  {
+    "n": 21,
+    "start": 90.59,
+    "end": 93.45,
+    "speaker": "Bun",
+    "line": "I'm leaving a review.",
+    "action": "Bun's respawn timer ticks down."
+  },
+  {
+    "n": 22,
+    "start": 99.35,
+    "end": 101.48,
+    "speaker": "Tomato",
+    "line": "Um. It has knees.",
+    "action": "The bin sprouts legs."
+  },
+  {
+    "n": 23,
+    "start": 101.66,
+    "end": 104.3,
+    "speaker": "Tomato",
+    "line": "Oh, great. Now we're takeout.",
+    "action": "The bin gives chase."
+  },
+  {
+    "n": 24,
+    "start": 105.7,
+    "end": 108.18,
+    "speaker": "Tomato",
+    "line": "Who ordered flambé?",
+    "action": "The pan erupts."
+  },
+  {
+    "n": 25,
+    "start": 108.39,
+    "end": 110.75,
+    "speaker": "Bun",
+    "line": "Ow! H! H! H!",
+    "action": "Tap H to put out the fire."
+  },
+  {
+    "n": 26,
+    "start": 112.31,
+    "end": 114.43,
+    "speaker": "Bun",
+    "line": "Hey, I can see my plate!",
+    "action": "Gravity drops."
+  },
+  {
+    "n": 27,
+    "start": 114.56,
+    "end": 116.47,
+    "speaker": "Bun",
+    "line": "Brakes? Brakes!",
+    "action": "The floor freezes."
+  },
+  {
+    "n": 28,
+    "start": 118.76,
+    "end": 121.25,
+    "speaker": "Bun",
+    "line": "One more layer. Nobody breathe.",
+    "action": "The burger needs one more ingredient."
+  },
+  {
+    "n": 29,
+    "start": 125.01,
+    "end": 127.48,
+    "speaker": "Bun",
+    "line": "All that for ONE credit?",
+    "action": "Burger complete. +1 credit."
+  },
+  {
+    "n": 30,
+    "start": 138.26,
+    "end": 140.95,
+    "speaker": "Bun",
+    "line": "Could you shut the door? Thanks.",
+    "action": "Bun takes the fridge."
+  }
+]
