@@ -7,8 +7,8 @@ namespace KitchenRumble.Pvp
 {
     /// <summary>
     /// Sound playback for the kitchen. One listener follows the active camera;
-    /// short one-shots share a capped voice pool, the lobby music fades out when
-    /// a match begins, and the dash charge plus pan/oven cooking beds are
+    /// short one-shots share a capped voice pool, the lobby music keeps playing
+    /// into a match, and the dash charge plus pan/oven cooking beds are
     /// state-driven loops.
     /// </summary>
     [DefaultExecutionOrder(900)]
@@ -106,6 +106,7 @@ namespace KitchenRumble.Pvp
             BuildCharge();
             BuildCooking();
             ClaimListener();
+            FadeMusicIn();
             if (Verbose) Debug.Log("[AUDIO] catalog loaded clips=" + catalog.Count + " music=" + (catalog.lobbyMusic != null ? catalog.lobbyMusic.name : "MISSING"));
         }
 
@@ -232,6 +233,13 @@ namespace KitchenRumble.Pvp
 
         public void FadeMusicIn()
         {
+            if (music == null || catalog == null || catalog.lobbyMusic == null) return;
+            if (music.clip != catalog.lobbyMusic) music.clip = catalog.lobbyMusic;
+            musicStopWhenQuiet = false;
+            musicTarget = MusicVolume;
+            if (music.isPlaying) return;
+            music.volume = 0f;
+            music.Play();
         }
 
         void TickMusic(float dt)

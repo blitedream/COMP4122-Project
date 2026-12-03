@@ -196,6 +196,7 @@ namespace KitchenRumble.Pvp
                 if (icon != null) image.texture = icon;
                 burgerLayers[i] = image;
                 y += height;
+                if (i > 0) y += burgerWidth * 0.041f;
             }
             var font = Resources.Load<Font>("LilitaOne-Regular") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             plateProgress = ScoreText(hudRoot, "Plate progress", "", font, 19);

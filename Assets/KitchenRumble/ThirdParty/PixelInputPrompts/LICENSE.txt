@@ -1,0 +1,17 @@
+====================================================================
+  COMMERCIAL ASSET LICENSE
+====================================================================
+
+You MAY:
+- Use these assets in personal and commercial video games, apps,
+  streams, videos, and interactive projects.
+- Modify, recolor, or adapt the assets to fit your project.
+- Include the compiled assets as part of your distributed game/app.
+
+You MAY NOT:
+- Resell, redistribute, sublicense, or repackage the raw asset files
+  (PNGs, sprite sheets, JSONs, or .aseprite files) on their own or
+  as part of another asset pack, template, or stock library.
+- Claim authorship of the original unedited pixel art assets.
+
+Credit is appreciated but not required.

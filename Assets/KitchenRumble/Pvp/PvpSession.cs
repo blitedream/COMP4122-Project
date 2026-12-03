@@ -41,7 +41,6 @@ namespace KitchenRumble.Pvp
         string address = "";
         bool joinForm, focusAddress, leaving;
         public bool MatchMenuOpen { get; private set; }
-        SaladTutorial tutorial;
         PvpGame game;
         bool backKeyHeld;
         int backFrame = -1;
@@ -232,8 +231,8 @@ namespace KitchenRumble.Pvp
         {
             if (lobbyView != null)
             {
-                bool show = tutorial == null && !OverlayOpen && !soloSetup && !joinForm && !leaving && !manager.IsListening && !State.aborted;
-                bool enableEvents = show || (tutorial != null && !OverlayOpen && !leaving);
+                bool show = !OverlayOpen && !soloSetup && !joinForm && !leaving && !manager.IsListening && !State.aborted;
+                bool enableEvents = show;
                 if (uiEvents == null) uiEvents = FindFirstObjectByType<EventSystem>(FindObjectsInactive.Include);
                 if (uiEvents != null && uiEvents.gameObject.activeSelf != enableEvents)
                 {
@@ -282,28 +281,13 @@ namespace KitchenRumble.Pvp
             if (creditsOpen) { creditsOpen = false; return; }
             if (soloSetup) { soloSetup = false; connectionError = null; return; }
             bool connecting = joinForm && State.clients.Length == 0;
-            if (State.aborted || connecting || (tutorial != null && tutorial.Complete) || (game != null && game.RoundOver))
+            if (State.aborted || connecting || (game != null && game.RoundOver))
             {
                 ReturnHome();
                 return;
             }
             OpenOverlay();
         }
-        public void StartSaladTutorial()
-        {
-            if (tutorial != null || leaving || OverlayOpen || soloSetup || joinForm || manager.IsListening || State.aborted) return;
-            lobbyView.gameObject.SetActive(false);
-            KitchenAudio.PlayUiStart();
-            KitchenAudio.Instance?.FadeMusicOut();
-            tutorial = new GameObject("Salad school").AddComponent<SaladTutorial>();
-            tutorial.Begin(this);
-        }
-
-        internal void ExitSaladTutorial()
-        {
-            if (tutorial != null) ReturnHome();
-        }
-
         public void StartSolo()
         {
             connectionError=null;
@@ -394,7 +378,7 @@ namespace KitchenRumble.Pvp
                 DrawOverlay(Screen.width / scale, Screen.height / scale);
                 GUI.matrix=previous;return;
             }
-            if (tutorial != null || (State.running && !MatchMenuOpen)) { GUI.matrix=previous;return; }
+            if (State.running && !MatchMenuOpen) { GUI.matrix=previous;return; }
             if (soloSetup || joinForm || manager.IsListening || State.aborted)
             {
                 float roomScale = Mathf.Min(Screen.width / 952f, Screen.height / 634f, Mathf.Max(1f, Screen.height / 1000f));

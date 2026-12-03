@@ -62,6 +62,15 @@ namespace KitchenRumble.Pvp
             v.AddTriangle(i,i+1,i+2);
             v.AddTriangle(i,i+2,i+3);
         }
+        void Clock(VertexHelper v, Vector2 origin, float scale, Color32 c)
+        {
+            Polygon(v, c,
+                origin + new Vector2(-4f, 17f) * scale,
+                origin + new Vector2(4f, 17f) * scale,
+                origin + new Vector2(2.6f, -5f) * scale,
+                origin + new Vector2(-2.6f, -5f) * scale);
+            Arc(v, origin + new Vector2(0f, -13f) * scale, 0, 3.7f * scale, 360, c);
+        }
         protected override void OnPopulateMesh(VertexHelper v)
         {
             v.Clear();
@@ -77,16 +86,13 @@ namespace KitchenRumble.Pvp
             if (face == Face.Respawn) return;
             if (face == Face.Idle)
             {
-                Polygon(v, Cream, new Vector2(-4,17), new Vector2(4,17), new Vector2(2.6f,-5), new Vector2(-2.6f,-5));
-                Arc(v, new Vector2(0,-13), 0, 3.7f, 360, Cream);
+                Clock(v, Vector2.zero, 1f, Cream);
                 return;
             }
             Vector2 at = new Vector2(0,14);
             if (face == Face.Warning)
             {
-                Polygon(v,accent,at+new Vector2(-11,-5),at+new Vector2(0,12),at+new Vector2(11,-5));
-                Stroke(v,at+Vector2.up*1.5f,at+Vector2.up*6,2,Ink);
-                Arc(v,at+Vector2.down*1.7f,0,1.2f,360,Ink);
+                Clock(v, new Vector2(0f, 22f), .55f, Cream);
                 return;
             }
             switch (kind)

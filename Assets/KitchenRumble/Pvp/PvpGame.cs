@@ -54,7 +54,7 @@ public sealed partial class PvpGame : MonoBehaviour {
  string[] feedback={"","","",""};
  const string InputMessage="pvp/input",WorldMessage="pvp/world";
  static readonly Color[] Colors={new Color(1,.72f,.3f),new Color(.7f,.32f,.22f),new Color(1,.9f,.15f),new Color(1,.22f,.24f)};
- void Awake(){session=GetComponent<PvpSession>();net=session.Manager; assets=Resources.Load<PvpAssets>("PvpAssets");session.SessionChanged+=SessionChanged;SetRoofVisible(false);AudioSmokeInit();VfxBind();}
+ void Awake(){session=GetComponent<PvpSession>();net=session.Manager; assets=Resources.Load<PvpAssets>("PvpAssets");session.SessionChanged+=SessionChanged;AudioSmokeInit();VfxBind();}
  void SessionChanged(PvpSession.LobbyState state){if(state.running&&!bound)Bind();if(state.aborted)Freeze();}
  void Register(){if(registered||net.CustomMessagingManager==null)return;net.CustomMessagingManager.RegisterNamedMessageHandler(InputMessage,ReceiveInput);net.CustomMessagingManager.RegisterNamedMessageHandler(WorldMessage,ReceiveWorld);net.CustomMessagingManager.RegisterNamedMessageHandler(SinkSplashMessage,ReceiveSinkSplash);registered=true;}
  void Bind(){Vector3 lobbyPos=default;Quaternion lobbyRot=default;bool fromLobby=false;var lobbyCam=GameObject.Find("大厅相机");if(lobbyCam!=null&&lobbyCam.activeInHierarchy){fromLobby=true;lobbyPos=lobbyCam.transform.position;lobbyRot=lobbyCam.transform.rotation;}LobbyCast.Hide();
@@ -237,7 +237,7 @@ public sealed partial class PvpGame : MonoBehaviour {
   else if(world!=null){bool down=world.players[local].stunUntil>world.time;bool binned=Binned(local)||IsBinGrabbed(local);if(binned)motors[local].Halt();motors[local].CanUseDash=world.players[local].held<0&&world.players[local].carry<0&&!down&&!binned;motors[local].Locked=down||binned;motors[local].ShowStun=down&&!binned;}
  }
  float snapshotAt;
- void LateUpdate(){UpdateHud();
+ void LateUpdate(){UpdateHud();TickMatchGuide();
   if (!Application.isBatchMode && bound && session.State.running) DrawKitchenEventHud(activeKitchenEvent.kind,eventSecondsLeft,activeKitchenEvent.ordinal);
   if(!bound||!session.State.running){PickupOutlines.Clear();return;}if(intro)PlayIntro();for(int i=0;i<4;i++)if(knives[i]!=null)foreach(var extra in motors[i].GetComponentsInChildren<SideKnife>(true))if(extra!=knives[i])extra.transform.localRotation=knives[i].transform.localRotation;  if(net.IsServer&&!session.Rules.MatchOver){
   Physics.SyncTransforms();
@@ -443,5 +443,5 @@ public sealed partial class PvpGame : MonoBehaviour {
   ReleaseKitchenEventHud();
  }
  void Freeze(){ReleaseThrownWeaponVisuals();StopKitchenEvents();foreach(var m in motors)if(m!=null)m.enabled=false;foreach(var k in knives)if(k!=null)k.enabled=false;foreach(var b in groundBodies.Values)if(b!=null)b.isKinematic=true;if(!Application.isBatchMode){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}}
- void OnDestroy(){ReleaseThrownWeaponVisuals();StopKitchenEvents();if(audioSmoke)KitchenAudio.Played-=AudioSmokeOnPlayed;VfxUnbind();ReleasePortraits();ReleaseHud();if(session!=null)session.SessionChanged-=SessionChanged;}
+ void OnDestroy(){ReleaseMatchGuide();ReleaseThrownWeaponVisuals();StopKitchenEvents();if(audioSmoke)KitchenAudio.Played-=AudioSmokeOnPlayed;VfxUnbind();ReleasePortraits();ReleaseHud();if(session!=null)session.SessionChanged-=SessionChanged;}
 }}

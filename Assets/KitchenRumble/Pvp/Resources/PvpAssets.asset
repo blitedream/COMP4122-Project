@@ -22,13 +22,14 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 14668bdbd4ef081479c99e4509126355, type: 3}
   - {fileID: 919132149155446097, guid: 5f991c970e7526f44a929788d2843834, type: 3}
   - {fileID: 919132149155446097, guid: 54edefc46e85162498179bdbe7ab4aaf, type: 3}
-  cookedPatty: {fileID: 919132149155446097, guid: 14668bdbd4ef081479c99e4509126355, type: 3}
-  oven: {fileID: 919132149155446097, guid: 547caee1107830040a021c1c832962e8, type: 3}
-  pan: {fileID: 919132149155446097, guid: c2a4458b2f2eedb44927cf3f4e2bf922, type: 3}
-  bunBottom: {fileID: 919132149155446097, guid: e24b499376e429e49a235dd8d8cef55a, type: 3}
-  bunTop: {fileID: 919132149155446097, guid: 74cf6b4e492da134fa4f14e8ddae1471, type: 3}
   portraits:
   - {fileID: 2800000, guid: af74b9af76b247a7b725fb293e0b61d9, type: 3}
   - {fileID: 2800000, guid: f2ec9d8cdd41457cad295a9073e9a463, type: 3}
   - {fileID: 2800000, guid: 137d3baab0e44383acfc95c7ba5cf1ea, type: 3}
   - {fileID: 2800000, guid: 93d36eb0184f4e538152015358317ff3, type: 3}
+  cookedPatty: {fileID: 919132149155446097, guid: 14668bdbd4ef081479c99e4509126355, type: 3}
+  oven: {fileID: 919132149155446097, guid: 547caee1107830040a021c1c832962e8, type: 3}
+  pan: {fileID: 919132149155446097, guid: c2a4458b2f2eedb44927cf3f4e2bf922, type: 3}
+  bunBottom: {fileID: 919132149155446097, guid: e24b499376e429e49a235dd8d8cef55a, type: 3}
+  bunTop: {fileID: 919132149155446097, guid: 74cf6b4e492da134fa4f14e8ddae1471, type: 3}
+  knife: {fileID: 919132149155446097, guid: 6097788a0eb946440b76530596c59fda, type: 3}

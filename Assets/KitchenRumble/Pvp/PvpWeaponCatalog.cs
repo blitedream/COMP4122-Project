@@ -14,7 +14,7 @@ namespace KitchenRumble.Pvp
         {
             if (!IsValid(id)) return null;
             if (id == 1) return MakeSpatula(parent);
-            GameObject source = id == 0 ? Resources.Load<SaladTutorialAssets>("SaladTutorialAssets")?.knife
+            GameObject source = id == 0 ? Resources.Load<PvpAssets>("PvpAssets")?.knife
                 : Resources.Load<GameObject>(id == 2 ? "Weapons/DivineSlasher" : "Weapons/WraithKunai");
             if (source == null)
             {

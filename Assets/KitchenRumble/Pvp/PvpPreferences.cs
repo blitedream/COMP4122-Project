@@ -103,7 +103,6 @@ namespace KitchenRumble.Pvp
             MatchMenuOpen=true;
             openedDuringRound=State.running;
             cursorWasLocked=Cursor.lockState==CursorLockMode.Locked;
-            if (tutorial != null) tutorial.SetControls(false);
             Cursor.lockState=CursorLockMode.None;
             Cursor.visible=true;
         }
@@ -130,7 +129,6 @@ namespace KitchenRumble.Pvp
             bool lockCursor=State.running && (cursorWasLocked || !openedDuringRound);
             Cursor.lockState=lockCursor?CursorLockMode.Locked:CursorLockMode.None;
             Cursor.visible=!lockCursor;
-            if (tutorial != null) tutorial.SetControls(true);
             PlayerPrefs.Save();
         }
 
@@ -186,8 +184,8 @@ namespace KitchenRumble.Pvp
             if(PanelButton(new Rect(38,96,195,46),"How to play",guidePage))guidePage=true;
             if(PanelButton(new Rect(239,96,195,46),"Settings",!guidePage))guidePage=false;
             if(guidePage) DrawControls(); else DrawPreferences();
-            if(PanelButton(new Rect(38,563,222,53),State.running || tutorial != null?"Resume game":"Continue",true))CloseOverlay();
-            if((manager.IsListening || State.aborted || joinForm || tutorial != null) && PanelButton(new Rect(284,563,222,53),"Main menu"))ReturnHome();
+            if(PanelButton(new Rect(38,563,222,53),State.running?"Resume game":"Continue",true))CloseOverlay();
+            if((manager.IsListening || State.aborted || joinForm) && PanelButton(new Rect(284,563,222,53),"Main menu"))ReturnHome();
             if(PanelButton(new Rect(644,563,184,53),"Quit game"))QuitGame();
             GUI.EndGroup();
         }
@@ -200,18 +198,6 @@ namespace KitchenRumble.Pvp
 
         void DrawControls()
         {
-            if (tutorial != null)
-            {
-                GUI.Label(new Rect(38,148,790,72),"Follow Chef Lettuce's instructions to make a salad and put out a grease fire.",overlayText);
-                Row(222,"WASD  /  Mouse","Move and look. Space jumps.");
-                Row(265,"Shift","Hold to charge, then release to dash.");
-                Row(308,"LMB  /  1–4","Hold to swing. Number keys switch weapons.");
-                Row(351,"V  /  F","V inspects your blades. F throws a weapon.");
-                Row(394,"E  /  Q","E picks up, uses a station or serves. Q throws.");
-                Row(437,"H","Tap repeatedly to fill the white ring and put out fire.");
-                Row(480,"Esc","Pause the tutorial or return to the main menu.");
-                return;
-            }
             GUI.Label(new Rect(38,148,790,72),"Bake the bun, fry the patty, torch the cheese and wash the tomato. Serve all four on your plate to earn a credit.",overlayText);
             Row(222,"WASD + mouse","Move and look around.");
             Row(265,"Space  /  Shift","Jump. Hold Shift and release to dash.");

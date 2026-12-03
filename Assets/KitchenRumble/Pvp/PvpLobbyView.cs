@@ -90,14 +90,8 @@ namespace KitchenRumble.Pvp
             const float fieldH = 104f;
             float logoLeft = (1280f - logoW) * 0.5f;
             float width = Mathf.Min(480f, logoLeft - 56f);
-            float y = (fieldH + buttonH * 3f + gap * 3f) * 0.5f - fieldH * 0.5f;
+            float y = (buttonH * 3f + gap * 2f) * 0.5f - buttonH * 0.5f;
             Park(address.GetComponent<RectTransform>(), new Vector2(width, fieldH), y);
-            var tutorial = MakeButton(transform, "Tutorial Button", "TUTORIAL", 0f);
-            Paint(tutorial, new Color(.83f, .95f, .61f));
-            Park(tutorial.GetComponent<RectTransform>(), new Vector2(width, buttonH), y);
-            Tilt(tutorial.GetComponentInChildren<Text>().gameObject);
-            tutorial.onClick.AddListener(() => { KitchenAudio.PlayUiClick(); session.StartSaladTutorial(); });
-            y -= fieldH * 0.5f + gap + buttonH * 0.5f;
             Park(soloButton.GetComponent<RectTransform>(), new Vector2(width, buttonH), y);
             y -= buttonH + gap;
             Park(hostButton.GetComponent<RectTransform>(), new Vector2(width, buttonH), y);
