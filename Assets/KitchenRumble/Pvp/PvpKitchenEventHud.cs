@@ -6,9 +6,14 @@ namespace KitchenRumble.Pvp
     public sealed partial class PvpGame
     {
         const float CalloutLifetime = 2.4f;
+        const float IncomingLifetime = 1.65f;
         RectTransform eventLayer;
         KitchenEventDial eventDial, extinguishDial, respawnDial;
-        Text eventTitle, eventClock, warningBanner, respawnNumber;
+        Text eventTitle, eventClock, respawnNumber;
+        CanvasGroup incomingNotice;
+        RectTransform incomingRect;
+        double lastWarnedStart = double.NegativeInfinity;
+        float incomingShownAt;
         int lastRespawnSecond;
         float visibleDouse = -1f;
         float dousedAt = -10f;
@@ -43,16 +48,25 @@ namespace KitchenRumble.Pvp
             eventLayer.offsetMin = eventLayer.offsetMax = Vector2.zero;
 
             var font = Resources.Load<Font>("LilitaOne-Regular") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            eventDial = MakeDial(eventLayer, "Event timer", 90);
+            eventDial = MakeDial(eventLayer, "Event timer", 86);
             var dialRect = eventDial.rectTransform;
             dialRect.anchorMin = dialRect.anchorMax = Vector2.up;
-            dialRect.anchoredPosition = new Vector2(65, -60);
-            eventClock = DialText(dialRect, "Time remaining", font, 26, new Vector2(0,-22), new Vector2(62,32));
-            eventTitle = DialText(dialRect, "Event", font, 19, new Vector2(4,-56), new Vector2(145,26));
-            warningBanner = DialText(eventLayer, "Incoming announcement", font, 35, Vector2.up*32f, new Vector2(620,56));
-            warningBanner.color = new Color32(255,231,166,255);
-            warningBanner.GetComponent<Outline>().effectDistance = new Vector2(2.6f,-2.6f);
-            warningBanner.gameObject.SetActive(false);
+            dialRect.anchoredPosition = new Vector2(63, -58);
+            eventClock = DialText(dialRect, "Time remaining", font, 24, new Vector2(0,-11), new Vector2(52,28));
+            eventClock.GetComponent<Outline>().enabled = false;
+            eventTitle = DialText(dialRect, "Event", font, 17, new Vector2(0,-54), new Vector2(122,22));
+
+            incomingRect = new GameObject("Incoming event", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+            incomingRect.SetParent(eventLayer, false);
+            incomingRect.sizeDelta = new Vector2(300, 80);
+            incomingNotice = incomingRect.GetComponent<CanvasGroup>();
+            incomingNotice.blocksRaycasts = false;
+            var badge = MakeDial(incomingRect, "Warning badge", 48);
+            badge.rectTransform.anchoredPosition = Vector2.up * 13;
+            badge.SetFace(KitchenEventDial.Face.Announcement, KitchenEventKind.None, WarningGold, 0);
+            var caption = DialText(incomingRect, "Warning caption", font, 25, Vector2.down * 26, new Vector2(300,32));
+            caption.text = "Kitchen event incoming!";
+            incomingRect.gameObject.SetActive(false);
 
             extinguishDial = MakeDial(eventLayer, "Extinguish prompt", 84);
             var qte = extinguishDial.rectTransform;
@@ -110,7 +124,8 @@ namespace KitchenRumble.Pvp
             if (eventLayer == null) BuildKitchenEventHud();
             if (!eventLayer.gameObject.activeSelf) eventLayer.gameObject.SetActive(true);
 
-            double warning = MatchRules.WarningRemaining(world.roundEnds, WeaponPresentationTime);
+            double now = WeaponPresentationTime;
+            double warning = MatchRules.WarningRemaining(world.roundEnds, now);
             var face = kind != KitchenEventKind.None ? KitchenEventDial.Face.Event :
                 warning > 0 ? KitchenEventDial.Face.Warning : KitchenEventDial.Face.Idle;
             var style = EventStyle(kind);
@@ -150,13 +165,7 @@ namespace KitchenRumble.Pvp
                 respawnDial.SetFace(KitchenEventDial.Face.Respawn, KitchenEventKind.None, WarningGold, remaining / MatchRules.RespawnSeconds);
             }
             float progressToDouse = LocalDouseProgress;
-            bool announce = !respawning && face == KitchenEventDial.Face.Warning && warning >= MatchRules.WarningSeconds - 2.8f && progressToDouse < 0;
-            if (warningBanner.gameObject.activeSelf != announce) warningBanner.gameObject.SetActive(announce);
-            if (announce)
-            {
-                string message = "Kitchen event in " + seconds + "s";
-                if (warningBanner.text != message) warningBanner.text = message;
-            }
+            DrawIncomingNotice(face == KitchenEventDial.Face.Warning, now + warning, respawning || progressToDouse >= 0);
             if (respawning)
             {
                 visibleDouse = -1f;
@@ -165,6 +174,25 @@ namespace KitchenRumble.Pvp
                 if (extinguishDial.gameObject.activeSelf) extinguishDial.gameObject.SetActive(false);
             }
             else DrawExtinguishPrompt(progressToDouse);
+        }
+
+        void DrawIncomingNotice(bool warning, double scheduledStart, bool centerOccupied)
+        {
+            // The public host time identifies the same warning across repeated LAN snapshots.
+            if (warning && scheduledStart > lastWarnedStart + .5)
+            {
+                lastWarnedStart = scheduledStart;
+                incomingShownAt = Time.unscaledTime;
+                KitchenAudio.Play("event_warning", volume: .88f);
+            }
+            float age = Time.unscaledTime - incomingShownAt;
+            bool show = warning && age < IncomingLifetime;
+            if (incomingRect.gameObject.activeSelf != show) incomingRect.gameObject.SetActive(show);
+            if (!show) return;
+            incomingRect.anchoredPosition = centerOccupied ? Vector2.up * 108 : Vector2.zero;
+            float enter = Mathf.SmoothStep(0f, 1f, age / .10f);
+            incomingRect.localScale = Vector3.one * Mathf.Lerp(.91f, 1f, enter);
+            incomingNotice.alpha = Mathf.Min(enter, Mathf.Clamp01((IncomingLifetime - age) / .22f));
         }
 
         void DrawExtinguishPrompt(float progress)

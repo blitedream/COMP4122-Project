@@ -5,7 +5,9 @@ namespace KitchenRumble.Pvp
     public sealed partial class PvpGame
     {
         const float FloodSpreadSeconds = 5f;
+        const float FloodRiseSeconds = 10f;
         float floodExtent;
+        float floodWaistDepth;
         const float BinRadius = 3.8f;
         KitchenEventKind activeHazard;
         Bounds kitchenFloor;
@@ -53,6 +55,16 @@ namespace KitchenRumble.Pvp
             var farthest = new Vector2(Mathf.Abs(spillCenter.x-kitchenFloor.center.x)+kitchenFloor.extents.x,
                 Mathf.Abs(spillCenter.z-kitchenFloor.center.z)+kitchenFloor.extents.z);
             floodExtent = farthest.magnitude + .25f;
+            // The ingredient bodies hover. Their collider centres are at different heights above their pivots.
+            float totalWaistHeight = 0f;
+            int bodyCount = 0;
+            foreach (var motor in motors)
+            {
+                if (motor == null || !motor.TryGetComponent<BoxCollider>(out var body)) continue;
+                totalWaistHeight += motor.hoverHeight + body.center.y;
+                bodyCount++;
+            }
+            floodWaistDepth = bodyCount > 0 ? totalWaistHeight / bodyCount : .8f;
         }
 
         void ApplyKitchenHazards(KitchenEventKind kind)
@@ -77,8 +89,14 @@ namespace KitchenRumble.Pvp
                 }
             }
             if (activeHazard == KitchenEventKind.None) return;
-            float floodRadius = Mathf.Lerp(.35f, floodExtent, Mathf.Clamp01((float)KitchenEventAge / FloodSpreadSeconds));
-            if (kind == KitchenEventKind.Flood && hazardArt != null) hazardArt.SetFloodRadius(spillCenter, floodRadius);
+            float floodRadius = 0f;
+            if (kind == KitchenEventKind.Flood)
+            {
+                float age = (float)KitchenEventAge;
+                floodRadius = Mathf.Lerp(.35f, floodExtent, age / FloodSpreadSeconds);
+                float depth = Mathf.SmoothStep(.018f, floodWaistDepth, (age - FloodSpreadSeconds) / FloodRiseSeconds);
+                if (hazardArt != null) hazardArt.SetFloodSurface(spillCenter, floodRadius, kitchenFloor.max.y + depth);
+            }
             if (sink != null) sink.SetFrozen(kind == KitchenEventKind.Ice);
 
             for (int i = 0; i < motors.Length; i++)

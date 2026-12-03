@@ -32,7 +32,8 @@ namespace KitchenRumble.Editor
                     Material material = materials[i];
                     if (material == null)
                         continue;
-                    if (material.shader != null && material.shader.name == "KitchenRumble/Ink")
+                    if (material.shader != null && (material.shader.name == "KitchenRumble/Ink" ||
+                        material.shader.name == "KitchenRumble/Basin Water"))
                         continue;
 
                     string path = AssetDatabase.GetAssetPath(material);

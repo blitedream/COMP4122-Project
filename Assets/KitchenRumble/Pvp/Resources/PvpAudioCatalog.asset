@@ -18,6 +18,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: a15de8296b190c048907c3762d72033a, type: 3}
   - {fileID: 8300000, guid: eeeee6f4061d2974487bbb7854d12c6d, type: 3}
   - {fileID: 8300000, guid: 08d5b357a2bd0ba4f844cb280197884a, type: 3}
+  - {fileID: 8300000, guid: 5044ad581f2c4060b734bb19a2405f34, type: 3}
   - {fileID: 8300000, guid: f1fe15d2e2958a94b8a3ecb0e413afe4, type: 3}
   - {fileID: 8300000, guid: dae3f5aadae6b844abb5773d3f322373, type: 3}
   - {fileID: 8300000, guid: 249a141cd8823df4398c777b4b556ed3, type: 3}
@@ -90,6 +91,7 @@ MonoBehaviour:
   - dash_charge
   - dash_knock
   - dash_launch
+  - event_warning
   - food_drop_1
   - food_drop_2
   - food_drop_3

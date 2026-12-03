@@ -10,7 +10,7 @@ namespace KitchenRumble.Pvp
         readonly Dictionary<Sprite,Material> sprites = new Dictionary<Sprite,Material>();
         readonly List<GameObject> frostShells = new List<GameObject>();
         Material surface;
-        Transform movingPan, flameRoot;
+        Transform movingPan, flameRoot, floodSurface, overflowSplash;
         Mesh floorMesh;
 
         public void Build(KitchenEventKind kind, Bounds floor, Vector3 edge, Vector3 puddle, float radius,
@@ -25,8 +25,8 @@ namespace KitchenRumble.Pvp
                         .48f, .10f, .25f, 66, .44f, flow*2.3f + Vector3.down*.3f);
                     var rain = drops.main;
                     rain.gravityModifier = .7f;
-                    Particles("Splash at the floor", puddle+Vector3.up*.04f, Sprite.Mist,
-                        new Color(.72f,.96f,1,.7f),Color.white,.53f,.13f,.37f,25,.49f,Vector3.up*.85f);
+                    overflowSplash = Particles("Overflow splash", puddle, Sprite.Mist,
+                        new Color(.72f,.96f,1,.7f),Color.white,.53f,.13f,.37f,25,.49f,Vector3.up*.85f).transform;
                     break;
                 case KitchenEventKind.PanFire:
                     movingPan = pan;
@@ -85,9 +85,13 @@ namespace KitchenRumble.Pvp
             foreach(var item in frostShells) if(item.TryGetComponent<ParticleSystem>(out var system)) system.Play(false);
         }
 
-        public void SetFloodRadius(Vector3 center, float radius)
+        public void SetFloodSurface(Vector3 center, float radius, float waterY)
         {
-            if (surface != null) surface.SetVector("_Origin",new Vector4(center.x,center.y,center.z,radius));
+            surface.SetVector("_Origin",new Vector4(center.x,center.y,center.z,radius));
+            var position = floodSurface.position;
+            position.y = waterY;
+            floodSurface.position = position;
+            overflowSplash.position = new Vector3(center.x, waterY + .02f, center.z);
         }
 
         void ColdRoomAir(Bounds floor)
@@ -126,6 +130,7 @@ namespace KitchenRumble.Pvp
             surface.SetVector("_Origin",new Vector4(center.x,center.y,center.z,radius));
             surface.SetVector("_Flow",direction);
             var deck=Child(water?"Spreading puddle":"Frosted floor",new Vector3(floor.center.x,floor.max.y+.018f,floor.center.z));
+            if (water) floodSurface = deck;
             float x=floor.extents.x, z=floor.extents.z;
             floorMesh=new Mesh{name="Floor glaze",vertices=new[]{new Vector3(-x,0,-z),new Vector3(-x,0,z),new Vector3(x,0,z),new Vector3(x,0,-z)},
                 normals=new[]{Vector3.up,Vector3.up,Vector3.up,Vector3.up},triangles=new[]{0,1,2,0,2,3}};

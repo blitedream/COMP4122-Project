@@ -543,7 +543,7 @@ namespace KitchenRumble.Pvp
 
         static bool Important(string group)
         {
-            return group == "win" || group == "ui_start" || group == "ui_ready" || group == "plate_place"
+            return group == "win" || group == "ui_start" || group == "ui_ready" || group == "event_warning" || group == "plate_place"
                 || group.StartsWith("result_", StringComparison.Ordinal) || group == "bun_pop" || group == "pan_done"
                 || group.StartsWith("player_land", StringComparison.Ordinal) || group == "jump";
         }

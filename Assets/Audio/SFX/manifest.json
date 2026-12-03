@@ -637,5 +637,14 @@
     "centroid_hz": 696.9,
     "zero_cross_rate": 474.0,
     "dc": 1.172e-05
+  },
+  "event_warning": {
+    "duration": 0.6194,
+    "peak_dbfs": -3.0,
+    "rms_dbfs": -17.25,
+    "crest_db": 14.25,
+    "centroid_hz": 1581.2,
+    "zero_cross_rate": 875.1,
+    "dc": -5.36e-06
   }
 }

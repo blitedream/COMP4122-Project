@@ -226,7 +226,7 @@ public sealed partial class PvpGame : MonoBehaviour {
    if (k.digit4Key.wasPressedThisFrame) selectedWeapon = 3;
   }
   var input=new InputFrame{sequence=++sequence,yaw=motors[local].ViewYaw,weapon=selectedWeapon};
-  if(k!=null&&Cursor.lockState==CursorLockMode.Locked&&!session.MatchMenuOpen){input.move=new Vector2((k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0),(k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0));input.shift=k.leftShiftKey.isPressed||k.rightShiftKey.isPressed;queuedJump|=k.spaceKey.wasPressedThisFrame;queuedInteract|=k.eKey.wasPressedThisFrame;queuedDrop|=k.qKey.wasPressedThisFrame;queuedWeaponThrow|=k.fKey.wasPressedThisFrame;queuedInspect|=k.vKey.wasPressedThisFrame;input.attack=m!=null&&m.leftButton.isPressed;}
+  if(k!=null&&Cursor.lockState==CursorLockMode.Locked&&!session.MatchMenuOpen){input.move=new Vector2((k.dKey.isPressed?1:0)-(k.aKey.isPressed?1:0),(k.wKey.isPressed?1:0)-(k.sKey.isPressed?1:0));input.shift=k.leftShiftKey.isPressed||k.rightShiftKey.isPressed;queuedJump|=k.spaceKey.wasPressedThisFrame;queuedInteract|=k.eKey.wasPressedThisFrame;queuedDrop|=k.qKey.wasPressedThisFrame;queuedWeaponThrow|=k.vKey.wasPressedThisFrame;queuedInspect|=k.fKey.wasPressedThisFrame;input.attack=m!=null&&m.leftButton.isPressed;}
   input.jump=queuedJump;input.interact=queuedInteract;input.drop=queuedDrop;input.throwWeapon=queuedWeaponThrow;input.inspect=queuedInspect;input.extinguishTaps=queuedExtinguishTaps;
   SmokeInput(input);
   if(ovenProbeActive) ApplyOvenProbeInput(input);

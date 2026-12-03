@@ -586,6 +586,16 @@ def ui_ready(seed=1):
     return finish(mix, -22.0, -5.0)
 
 
+def event_warning():
+    # A tight, rising pair of kitchen-bell strikes, heard as one warning cue.
+    first = bell(0.30, 659.25, decay=0.09, bright=0.72, seed=41)
+    second = bell(0.48, 932.33, decay=0.14, bright=0.85, seed=42)
+    offset = int(0.14 * SR)
+    mix = pad(first, offset + len(second))
+    mix[offset:] += second
+    return finish(mix, -17.0, -3.0)
+
+
 def ui_start(seed=1):
     dur = 0.55
     n = int(dur * SR)
@@ -777,6 +787,7 @@ def main():
         out("ui_click_%d" % (i + 1), ui_click(100 + i, (720, 820)[i]))
     out("ui_ready", ui_ready(102))
     out("ui_start", ui_start(103))
+    out("event_warning", event_warning())
     print("result layers")
     layers = [("result_1_bun", 220.0, 0.75, 0.55), ("result_2_patty", 277.18, 0.85, 0.55),
               ("result_3_cheese", 329.63, 1.0, 0.6), ("result_4_tomato", 440.0, 1.15, 0.75)]

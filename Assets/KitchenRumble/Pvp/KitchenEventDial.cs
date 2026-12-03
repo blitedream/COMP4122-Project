@@ -6,7 +6,7 @@ namespace KitchenRumble.Pvp
     // Coordinates are in a 100-unit dial. Twelve o'clock is the origin of both sweeps.
     public sealed class KitchenEventDial : MaskableGraphic
     {
-        public enum Face { Idle, Warning, Event, Extinguish, Respawn }
+        public enum Face { Idle, Warning, Event, Extinguish, Respawn, Announcement }
         Face face;
         KitchenEventKind kind;
         float progress;
@@ -62,7 +62,7 @@ namespace KitchenRumble.Pvp
             v.AddTriangle(i,i+1,i+2);
             v.AddTriangle(i,i+2,i+3);
         }
-        void Clock(VertexHelper v, Vector2 origin, float scale, Color32 c)
+        void Exclamation(VertexHelper v, Vector2 origin, float scale, Color32 c)
         {
             Polygon(v, c,
                 origin + new Vector2(-4f, 17f) * scale,
@@ -75,6 +75,13 @@ namespace KitchenRumble.Pvp
         {
             v.Clear();
             Vector2 center = Vector2.zero;
+            if (face == Face.Announcement)
+            {
+                Arc(v, center, 0, 49, 360, Ink);
+                Arc(v, center, 41, 46, 360, accent);
+                Exclamation(v, center, 1.65f, Cream);
+                return;
+            }
             bool qte = face == Face.Extinguish;
             Arc(v, center, 0, 49, 360, qte ? new Color32(22,30,29,208) : Ink);
             Arc(v, center, 46, 48, 360, qte ? Color.white : Cream);
@@ -82,17 +89,22 @@ namespace KitchenRumble.Pvp
             if (face != Face.Idle)
                 Arc(v, center, 37, 43, (face == Face.Warning ? -360 : 360)*progress, qte ? Color.white : accent);
             if (qte) return;
-            for (int i=0; i<12; i++) Stroke(v,Bearing(i*30)*32,Bearing(i*30)*34,1.6f,Cream);
+            // Keep the markers out of the icon and number's shared reading area.
+            for (int i=0; i<12; i++)
+            {
+                var direction = Bearing(i * 30);
+                Stroke(v, direction * (i % 3 == 0 ? 32f : 34f), direction * 35f, 1.3f, Cream);
+            }
             if (face == Face.Respawn) return;
             if (face == Face.Idle)
             {
-                Clock(v, Vector2.zero, 1f, Cream);
+                Exclamation(v, center, 1f, Cream);
                 return;
             }
-            Vector2 at = new Vector2(0,14);
+            Vector2 at = new Vector2(0,13);
             if (face == Face.Warning)
             {
-                Clock(v, new Vector2(0f, 8f), .9f, Cream);
+                Exclamation(v, at, .62f, accent);
                 return;
             }
             switch (kind)
