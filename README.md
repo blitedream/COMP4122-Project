@@ -7,7 +7,7 @@
 - Unity Hub 添加本文件所在的工程文件夹，选择 Unity 6000.3.10f1。
 - 打开 `Assets/KitchenRumble/1.unity`，按 Play。也可使用菜单 **Meat Your Maker → Open Demo**。
 - 在 Unity 场景的层级窗口选中 `kitchen > Kitchen roof`，按 F 可查看屋顶模型。试玩时大厅和开场俯拍会暂时隐藏屋顶，倒计时结束后，室内抬头可见白色天花板。
-- Windows 直接运行 `Builds/KitchenPvp/KitchenPvp.exe`。发给其他电脑时复制整个 `KitchenPvp` 文件夹。
+- Windows 直接运行 `Builds/MeatYourMaker/MeatYourMaker.exe`。发给其他电脑时复制整个 `MeatYourMaker` 文件夹。
 - **Settings → Display → Fullscreen** 使用当前显示器的原生分辨率。选 **Render quality → Full detail** 可让 3D 画面也以完整分辨率渲染。
 - 单人点 **Solo vs AI**，点击食材图标或名字选角色，再点 **Start match**。
 - 主菜单点 **Tutorial** 进入单人训练。你操控番茄人，生菜人担任教练。照着步骤练习移动、跳跃、冲刺和双刀，亲手打出食材，拾取、加工并送入沙拉碗。最后到炉灶旁体验油锅起火，连续点按 H 灭火后完成训练。Esc 可暂停、继续或回到主菜单。
@@ -81,7 +81,7 @@
 
 ## 开发与验证
 
-菜单 **Meat Your Maker → Build Windows Demo** 从保存的 `1.unity` 打包到 `Builds/KitchenPvp`，不会重新生成或覆盖厨房地图。
+菜单 **Meat Your Maker → Build Windows Demo** 从保存的 `1.unity` 打包到 `Builds/MeatYourMaker`，不会重新生成或覆盖厨房地图。
 
 - `Tests/PvpRules/RunAI.ps1 -Humans 1` / `-Humans 2`：真实导航和交互下的 AI 完整对局测试，真人保持静止，不摆放测试角色或赠送食材。
 - `Tests/PvpRules/Run.ps1`：独立规则检查，使用 Unity 随附的 Mono，无需 .NET SDK。

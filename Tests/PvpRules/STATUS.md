@@ -25,4 +25,4 @@ Validation:
 
 Remaining limitations: LAN only, no relay/matchmaking, no host migration, no in-session rematch. Four physical computers and adverse-network conditions have not been tested. Restart the application to create a new match.
 
-Output: Builds/KitchenPvp/KitchenPvp.exe (copy the entire folder to another PC).
+Output: Builds/MeatYourMaker/MeatYourMaker.exe (copy the entire folder to another PC).

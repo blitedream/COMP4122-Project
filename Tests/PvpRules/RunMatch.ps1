@@ -1,7 +1,7 @@
 param([string]$Executable = '', [switch]$Capture)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-if(!$Executable){$Executable=Join-Path $root 'Builds/KitchenPvp/KitchenPvp.exe'}
+if(!$Executable){$Executable=Join-Path $root 'Builds/MeatYourMaker/MeatYourMaker.exe'}
 $logs=Join-Path $root 'Logs'
 New-Item $logs -ItemType Directory -Force | Out-Null
 $children=@()

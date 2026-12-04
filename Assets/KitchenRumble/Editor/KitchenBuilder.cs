@@ -41,7 +41,7 @@ namespace KitchenRumble.Editor
             PrepareAssets();
             if (!System.IO.File.Exists(ScenePath)) throw new System.IO.FileNotFoundException("PVP handoff scene missing", ScenePath);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                scenes = new[] { ScenePath }, locationPathName = "Builds/KitchenPvp/KitchenPvp.exe",
+                scenes = new[] { ScenePath }, locationPathName = "Builds/MeatYourMaker/MeatYourMaker.exe",
                 target = BuildTarget.StandaloneWindows64, options = BuildOptions.Development
             });
             if (report.summary.result != BuildResult.Succeeded) throw new System.Exception("PVP build failed: " + report.summary.result);

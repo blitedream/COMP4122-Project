@@ -1,7 +1,7 @@
 param([ValidateSet(1,2)][int]$Humans=1,[string]$Executable='')
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$exe=if($Executable){$Executable}else{Join-Path $root 'Builds/KitchenPvp/KitchenPvp.exe'}
+$exe=if($Executable){$Executable}else{Join-Path $root 'Builds/MeatYourMaker/MeatYourMaker.exe'}
 $hostLog=Join-Path $root "Logs/Ai$Humans.log"
 $children=@()
 $hostMode=if($Humans -eq 1){'-pvpSolo'}else{'-pvpHost'}
