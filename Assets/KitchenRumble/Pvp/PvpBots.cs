@@ -183,8 +183,8 @@ public sealed partial class PvpGame {
    input.move = botJumpSteering[slot];
   if (now < botProbeAt[slot]) return;
   botProbeAt[slot] = now + .12f;
-  bool hit = player.hits > botLastHits[slot];
-  botLastHits[slot] = player.hits;
+  bool hit = player.weaponHits > botLastHits[slot];
+  botLastHits[slot] = player.weaponHits;
   if (now < botJumpAt[slot] || motor.IsAirborne || (targetingFood && close) || motor.jumpHeight <= 0f) return;
 
   var bounds = motor.GetComponent<BoxCollider>().bounds;

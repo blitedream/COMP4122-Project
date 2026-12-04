@@ -49,14 +49,14 @@ class Program
    else if(source==2)
    {
     Check(r.PutOnStation(3,2,30) && r.Foods[food].location==Location.Torch,"cheese goes to the torch");
-    Check(r.ReleaseFinishedTorch(49.99)<0 && r.ReleaseFinishedTorch(50)==food,"torch finishes at configured time");
+    Check(r.ReleaseFinishedTorch(39.99)<0 && r.ReleaseFinishedTorch(40)==food,"torch finishes at configured time");
     Check(r.Stations[2].food<0 && r.Foods[food].location==Location.Ground && r.Foods[food].cooked && r.Pickup(3,food),"pick up ejected cooked cheese");
    }
    else if(source==3)
    {
     Check(!r.PutOnPlate(3,3),"unwashed tomato cannot plate");
     Check(r.PutOnStation(3,3,60) && r.Foods[food].location==Location.Sink,"tomato goes to the sink");
-    Check(r.ReleaseFinishedSink(79.99)<0 && r.ReleaseFinishedSink(80)==food,"sink finishes at configured time");
+    Check(r.ReleaseFinishedSink(69.99)<0 && r.ReleaseFinishedSink(70)==food,"sink finishes at configured time");
     Check(r.Stations[3].food<0 && r.Foods[food].location==Location.Ground && r.Foods[food].cooked && r.Pickup(3,food),"pick up washed tomato");
    }
    Check(r.PutOnPlate(3,3),"plate correct ingredient");
@@ -87,9 +87,80 @@ class Program
   spread.Tick(0);spread.Tick(300);Check(spread.Winner==3,"ranking uses occupied slots even when they are not adjacent");
   CheckEventSchedule();
   CheckThrownWeaponHit();
+  CheckHarvestDecay();
+  CheckHarvestThreshold();
+  CheckDefaultKitchenTiming();
   CheckPanFireCooking();
   CheckFrozenSink();
   Console.WriteLine("PASS: "+checks+" authoritative PVP rule checks");
+ }
+ static void CheckHarvestDecay()
+ {
+  var rules = new MatchRules(new RulesConfig());
+  rules.Start();
+  rules.Tick(0);
+  for (int turn = 0; turn < 4; turn++)
+   rules.CompleteKnifeTurn(0, turn, new[]{1, 1, 2}, 1);
+  rules.RegisterWeaponHit(3, 2, 4);
+  rules.CompleteKnifeTurn(0, 3, new[]{1}, 5);
+  rules.CompleteKnifeTurn(0, 4, new int[0], 5);
+  rules.RegisterWeaponHit(1, 1, 5);
+  rules.Tick(6);
+  var first = rules.Players[1];
+  var second = rules.Players[2];
+  Check(first.hits == 4 && second.hits == 5, "no meter jumps at the five-second boundary; duplicate contacts count once per turn");
+  Check(first.HitsAt(6.125) == 3.625, "a client can render fractional progress between snapshots");
+  rules.Tick(6.25);
+  Check(first.hits == 3.25 && second.hits == 5, "each target has its own grace period; duplicate swings, misses and self hits never extend it");
+  rules.Tick(7);
+  Check(first.hits == 1 && second.hits == 5, "idle progress drains linearly at three hits per second");
+  Check(first.weaponHits == 4 && first.foodDrops == 0, "decay produces no hit or drop feedback");
+
+  rules.RegisterWeaponHit(3, 1, 7.25);
+  Check(first.hits == 1.25 && first.weaponHits == 5, "a valid hit between ticks adds one to the exact remaining fraction");
+  rules.Tick(12.25);
+  Check(first.hits == 1.25 && second.hits == 0, "a fresh hit grants another full grace period while an unrelated meter drains to zero");
+  rules.Tick(12.5);
+  Check(first.hits == .5, "decay resumes after the refreshed grace period");
+  rules.Tick(20);
+  Check(first.hits == 0 && second.hits == 0 && rules.Foods.Count == 0, "a long gap clamps partial progress to zero without dropping food");
+ }
+ static void CheckHarvestThreshold()
+ {
+  var rules = new MatchRules(new RulesConfig());
+  rules.Start();
+  for (int turn = 0; turn < 19; turn++)
+   rules.CompleteKnifeTurn(0, turn, new[]{1, 1, 2}, 1);
+  Check(rules.Players[1].hits == 19 && rules.Players[2].hits == 19 && rules.Foods.Count == 0,
+        "nineteen valid hits produce no food");
+  int food = rules.RegisterWeaponHit(3, 1, 6);
+  Check(food >= 0 && rules.Foods.Count == 1 && rules.Foods[food].source == 1 && rules.Players[1].hits == 0,
+        "the twentieth combined throw and melee hit at exactly five seconds drops one ingredient");
+  Check(rules.Players[1].weaponHits == 20 && rules.Players[1].foodDrops == 1, "the harvest finisher emits a single drop");
+  rules.RegisterWeaponHit(3, 2, 6.25);
+  Check(rules.Players[2].hits == 19.25 && rules.Foods.Count == 1, "decayed progress never rounds up to an early drop");
+  rules.RegisterWeaponHit(3, 2, 7);
+  Check(rules.Players[2].hits == 0 && rules.Players[2].foodDrops == 1 && rules.Foods.Count == 2,
+        "crossing the threshold from fractional progress drops exactly once and empties the meter");
+  rules.RegisterWeaponHit(3, 2, 8);
+  Check(rules.Players[2].hits == 1 && rules.Foods.Count == 2, "the next harvest starts at one");
+ }
+ static void CheckDefaultKitchenTiming()
+ {
+  var rules = new MatchRules(new RulesConfig{hitsToDrop=1});
+  rules.Start();
+  rules.Tick(0);
+  Func<double, int>[] finish = {rules.ReleaseFinishedOven, rules.ReleaseFinishedPan, rules.ReleaseFinishedTorch, rules.ReleaseFinishedSink};
+  foreach (Ingredient ingredient in Enum.GetValues(typeof(Ingredient)))
+  {
+   int source = (int)ingredient;
+   int cook = (source + 1) % 4;
+   rules.AddStation(source, ingredient);
+   int food = rules.RegisterWeaponHit(cook, source, 1);
+   Check(rules.Pickup(cook, food) && rules.PutOnStation(cook, source, 1), "place " + ingredient + " on its station");
+   Check(finish[source](10.999) < 0 && finish[source](11) == food && rules.Foods[food].cooked,
+         ingredient + " takes exactly ten seconds at its default station");
+  }
  }
  static void CheckThrownWeaponHit()
  {

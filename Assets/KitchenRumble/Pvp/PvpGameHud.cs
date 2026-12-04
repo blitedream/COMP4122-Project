@@ -18,7 +18,7 @@ namespace KitchenRumble.Pvp
         BoxCollider[] hitBodies;
         Camera hitCamera;
         GameObject[] hitBars;
-        int[] shownHits;
+        int[] shownHitSerial;
         RectTransform dashRoot;
         RawImage dashFill;
         Text[] scoreCounts;
@@ -127,14 +127,19 @@ namespace KitchenRumble.Pvp
             UpdateScores();
             var player = world.players[local];
             DrawBurgerProgress(player);
+            double now = WeaponPresentationTime;
+            int threshold = world.hitsToDrop > 0 ? world.hitsToDrop : Mathf.Max(1, session.settings.hitsToDrop);
             for (int slot = 0; slot < motors.Length; slot++)
             {
-                if (hitFills[slot] == null) continue;
-                int hits = world.players[slot].hits;
-                if (shownHits[slot] == hits) continue;
-                shownHits[slot] = hits;
-                float amount = hits / (float)Mathf.Max(1, session.settings.hitsToDrop);
-                hitFills[slot].anchorMax = new Vector2(Mathf.Clamp01(amount),1f);
+                var fill = hitFills[slot];
+                if (fill == null) continue;
+                var target = world.players[slot];
+                float amount = Mathf.Clamp01((float)(target.HitsAt(now) / threshold));
+                float previous = fill.anchorMax.x;
+                // Packet timing can move the estimated clock back; only a real hit can refill the bar.
+                if (shownHitSerial[slot] == target.weaponHits) amount = Mathf.Min(previous, amount);
+                shownHitSerial[slot] = target.weaponHits;
+                if (previous != amount) fill.anchorMax = new Vector2(amount, 1f);
             }
             var motor = motors[local];
             bool charging = !world.over && world.winner < 0 && world.players[local].held < 0 && motor != null && motor.IsCharging;
@@ -361,11 +366,11 @@ namespace KitchenRumble.Pvp
             hitFills = new RectTransform[motors.Length];
             hitBars = new GameObject[motors.Length];
             hitBodies = new BoxCollider[motors.Length];
-            shownHits = new int[motors.Length];
+            shownHitSerial = new int[motors.Length];
             hitCamera = Camera.main;
             for (int slot = 0; slot < motors.Length; slot++)
             {
-                shownHits[slot] = -1;
+                shownHitSerial[slot] = -1;
                 if (motors[slot] == null) continue;
                 hitBodies[slot] = motors[slot].GetComponent<BoxCollider>();
                 var bar = new GameObject("Hit " + slot, typeof(RectTransform), typeof(Canvas));

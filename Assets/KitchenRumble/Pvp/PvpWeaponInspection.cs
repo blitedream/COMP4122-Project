@@ -20,7 +20,7 @@ namespace KitchenRumble.Pvp
 
         void UpdateInspectionInput(int slot, InputFrame input)
         {
-            if (input.attack || input.throwWeapon || input.interact || input.weapon != equippedWeapons[slot])
+            if (input.attackPressed || input.attack || input.throwWeapon || input.interact || input.weapon != equippedWeapons[slot])
             {
                 SettleInspection(slot, true);
                 return;

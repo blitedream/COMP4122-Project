@@ -14,17 +14,28 @@ namespace KitchenRumble.Pvp
     }
     [Serializable] public sealed class RulesConfig
     {
-        public int hitsToDrop = 50;
-        public float ovenSeconds = 20, panSeconds = 20, torchSeconds = 20, sinkSeconds = 20;
+        public const float DefaultProcessingSeconds = 10f;
+        public int hitsToDrop = 20;
+        public float ovenSeconds = DefaultProcessingSeconds, panSeconds = DefaultProcessingSeconds,
+            torchSeconds = DefaultProcessingSeconds, sinkSeconds = DefaultProcessingSeconds;
     }
     [Serializable] public sealed class PlayerState
     {
-        public int id, hits, held = -1, burgers;
+        public int id, held = -1, burgers;
+        public double hits, hitDecayFrom;
+        public int weaponHits, foodDrops;
         public Ingredient ingredient;
         public bool[] plate = new bool[4];
         public double stunUntil, respawnAt;
         public float knockYaw;
         public int carry = -1, carriedBy = -1;
+
+        // The host and every HUD evaluate the same line from the replicated sample.
+        public double HitsAt(double now)
+        {
+            double decaySeconds = Math.Max(0, now - hitDecayFrom);
+            return Math.Max(0, hits - decaySeconds * MatchRules.HitDecayPerSecond);
+        }
     }
     [Serializable] public sealed class FoodState
     {
@@ -65,6 +76,9 @@ namespace KitchenRumble.Pvp
         public const double RoundSeconds = 300;
         public const int EventDuration = 30;
         public const int RespawnSeconds = 5;
+        public const double HitTimeoutSeconds = 5;
+        public const double HitDecayPerSecond = 3;
+        public int HitsToDrop => config.hitsToDrop;
         const int EventCount = 4;
         public const int WarningSeconds = 15;
 
@@ -88,12 +102,13 @@ namespace KitchenRumble.Pvp
         public bool Started { get; private set; }
         public double RoundEnds => double.IsNaN(clockStart) ? 0 : clockStart + RoundSeconds;
         double clockStart = double.NaN;
+        double lastTickTime;
         bool iceWashDelayApplied;
         public MatchRules(RulesConfig settings, Random eventRandom = null)
         {
             if (settings == null || settings.hitsToDrop < 1 || settings.ovenSeconds < 0 || settings.panSeconds < 0 || settings.torchSeconds < 0 || settings.sinkSeconds < 0 || float.IsNaN(settings.ovenSeconds) || float.IsNaN(settings.panSeconds) || float.IsNaN(settings.torchSeconds) || float.IsNaN(settings.sinkSeconds) || float.IsInfinity(settings.ovenSeconds) || float.IsInfinity(settings.panSeconds) || float.IsInfinity(settings.torchSeconds) || float.IsInfinity(settings.sinkSeconds)) throw new ArgumentException("Invalid rule configuration");
-            float torch = settings.torchSeconds > 0f ? settings.torchSeconds : 20f;
-            float sink = settings.sinkSeconds > 0f ? settings.sinkSeconds : 20f;
+            float torch = settings.torchSeconds > 0f ? settings.torchSeconds : RulesConfig.DefaultProcessingSeconds;
+            float sink = settings.sinkSeconds > 0f ? settings.sinkSeconds : RulesConfig.DefaultProcessingSeconds;
             config = new RulesConfig { hitsToDrop = settings.hitsToDrop, ovenSeconds = settings.ovenSeconds, panSeconds = settings.panSeconds, torchSeconds = torch, sinkSeconds = sink };
             for (int i = 0; i < 4; i++) Players[i] = new PlayerState { id = i, ingredient = (Ingredient)i };
             // Only the host draws the event slots. Seats, frame rate and network retries never reroll them.
@@ -122,6 +137,13 @@ namespace KitchenRumble.Pvp
         {
             if (!Started || MatchOver || double.IsNaN(now) || double.IsInfinity(now)) return;
             if (double.IsNaN(clockStart)) clockStart = now;
+            lastTickTime = now;
+            foreach (var player in Players)
+            {
+                if (player.hits <= 0 || now <= player.hitDecayFrom) continue;
+                player.hits = player.HitsAt(now);
+                player.hitDecayFrom = now;
+            }
             ApplySinkFreeze(now);
             CurrentEvent = EventAt(now);
             if (now >= clockStart + RoundSeconds) Finish();
@@ -158,7 +180,7 @@ namespace KitchenRumble.Pvp
             if (accepts != Ingredient.Bun && accepts != Ingredient.Patty && accepts != Ingredient.Cheese && accepts != Ingredient.Tomato) throw new ArgumentException("Only oven, pan, torch or sink");
             Stations.Add(id, new StationState { id = id, accepts = accepts });
         }
-        public List<int> CompleteKnifeTurn(int attacker, long turn, IEnumerable<int> contacts)
+        public List<int> CompleteKnifeTurn(int attacker, long turn, IEnumerable<int> contacts, double? now = null)
         {
             var spawned = new List<int>();
             if (!CanAttack(attacker) || turn <= lastTurn[attacker]) return spawned;
@@ -166,17 +188,23 @@ namespace KitchenRumble.Pvp
             var unique = new HashSet<int>(contacts);
             foreach (int target in unique)
             {
-                int food = RegisterWeaponHit(attacker, target);
+                int food = RegisterWeaponHit(attacker, target, now);
                 if (food >= 0) spawned.Add(food);
             }
             return spawned;
         }
-        public int RegisterWeaponHit(int attacker, int target)
+        public int RegisterWeaponHit(int attacker, int target, double? now = null)
         {
             if (!Active(attacker) || !Active(target) || attacker == target) return -1;
+            double hitTime = now ?? lastTickTime;
+            if (double.IsNaN(hitTime) || double.IsInfinity(hitTime)) return -1;
             var player = Players[target];
-            if (++player.hits < config.hitsToDrop) return -1;
+            player.hits = player.HitsAt(hitTime) + 1;
+            player.hitDecayFrom = hitTime + HitTimeoutSeconds;
+            player.weaponHits++;
+            if (player.hits < config.hitsToDrop) return -1;
             player.hits = 0;
+            player.foodDrops++;
             var food = new FoodState { id = nextFood++, source = target, ingredient = player.ingredient, location = Location.Ground };
             Foods.Add(food.id, food);
             return food.id;

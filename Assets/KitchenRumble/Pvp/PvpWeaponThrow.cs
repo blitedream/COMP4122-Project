@@ -125,7 +125,7 @@ namespace KitchenRumble.Pvp
                 }
                 if (victim >= 0)
                 {
-                    int food = session.Rules.RegisterWeaponHit(slot, victim);
+                    int food = session.Rules.RegisterWeaponHit(slot, victim, Time.timeAsDouble);
                     if (food >= 0) Drop(food, motors[victim].transform.position, flight.end - flight.start);
                     AudioConsumeHits(slot);
                 }

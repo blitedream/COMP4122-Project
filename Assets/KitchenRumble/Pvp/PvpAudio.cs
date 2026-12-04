@@ -30,7 +30,8 @@ namespace KitchenRumble.Pvp
         readonly Dictionary<int, double> audioLandAt = new Dictionary<int, double>();
         readonly Dictionary<int, double> audioLandMute = new Dictionary<int, double>();
         readonly Dictionary<int, double> audioPopped = new Dictionary<int, double>();
-        readonly int[] audioHits = { 0, 0, 0, 0 };
+        readonly int[] audioHits = new int[4];
+        readonly int[] audioFoodDrops = new int[4];
         readonly int[] audioHeld = { -1, -1, -1, -1 };
         readonly bool[,] audioPlate = new bool[4, 4];
         readonly int[] audioBurgers = new int[4];
@@ -62,7 +63,8 @@ namespace KitchenRumble.Pvp
             double now = AudioNow;
             for (int i = 0; i < 4; i++)
             {
-                audioHits[i] = players[i].hits;
+                audioHits[i] = players[i].weaponHits;
+                audioFoodDrops[i] = players[i].foodDrops;
                 audioHeld[i] = players[i].held;
                 for (int j = 0; j < 4; j++) audioPlate[i, j] = players[i].plate[j];
                 audioStunned[i] = now < players[i].stunUntil;
@@ -217,20 +219,21 @@ namespace KitchenRumble.Pvp
             if (players == null) return;
             for (int i = 0; i < 4; i++)
             {
-                int hits = players[i].hits;
-                if (hits > audioHits[i])
-                {
-                    KitchenAudio.PlayGroup(KnifeHitGroup(players[i].ingredient), AudioMotorPosition(i), .9f, .035f);
-                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioHitOrigin(i, AudioHitDirection(i, attacker)), AudioHitDirection(i, attacker), false);
-                }
-                else if (hits < audioHits[i] && audioHits[i] > 0)
-                {
-                    // One finisher burst: same material, slightly larger, synced with the detached food pop.
-                    KitchenAudio.PlayGroup(KnifeHitGroup(players[i].ingredient), AudioMotorPosition(i), .9f, .03f);
-                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioHitOrigin(i, AudioHitDirection(i, attacker)), AudioHitDirection(i, attacker), true);
-                }
-                audioHits[i] = hits;
+                AudioConsumePlayerHit(i, players[i], attacker);
             }
+        }
+
+        void AudioConsumePlayerHit(int slot, PlayerState player, int attacker)
+        {
+            if (player.weaponHits > audioHits[slot])
+            {
+                bool dropped = player.foodDrops > audioFoodDrops[slot];
+                Vector3 direction = AudioHitDirection(slot, attacker);
+                KitchenAudio.PlayGroup(KnifeHitGroup(player.ingredient), AudioMotorPosition(slot), .9f, dropped ? .03f : .035f);
+                KitchenVfx.Hit(IngredientKey(player.ingredient), AudioHitOrigin(slot, direction), direction, dropped);
+            }
+            audioHits[slot] = player.weaponHits;
+            audioFoodDrops[slot] = player.foodDrops;
         }
 
         void AudioTick()
@@ -251,18 +254,7 @@ namespace KitchenRumble.Pvp
                 audioJustStunned[i] = stunned && !audioStunned[i];
                 audioStunned[i] = stunned;
 
-                int hits = players[i].hits;
-                if (hits > audioHits[i])
-                {
-                    KitchenAudio.PlayGroup(KnifeHitGroup(players[i].ingredient), AudioMotorPosition(i), .9f, .035f);
-                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioHitOrigin(i, AudioHitDirection(i, -1)), AudioHitDirection(i, -1), false);
-                }
-                else if (hits < audioHits[i] && audioHits[i] > 0)
-                {
-                    KitchenAudio.PlayGroup(KnifeHitGroup(players[i].ingredient), AudioMotorPosition(i), .9f, .03f);
-                    KitchenVfx.Hit(IngredientKey(players[i].ingredient), AudioHitOrigin(i, AudioHitDirection(i, -1)), AudioHitDirection(i, -1), true);
-                }
-                audioHits[i] = hits;
+                AudioConsumePlayerHit(i, players[i], -1);
 
                 int held = players[i].held;
                 if (audioHeld[i] < 0 && held >= 0)
