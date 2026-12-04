@@ -1,8 +1,8 @@
-# Kitchen Rumble — The Cutting Room
+# Meat Your Maker — The Cutting Room
 
 Standalone Unity **6000.3.10f1** URP project. Current prototype: **V3, Cel Kitchen**.
 
-Open the repository in Unity Hub. In Unity use **Kitchen Rumble > Open Demo**, then press Play. Build with **Kitchen Rumble > Build Windows Demo**; executable output is `Builds/KitchenRumbleV3/KitchenRumble.exe`.
+Open the repository in Unity Hub. In Unity use **Meat Your Maker > Open Demo**, then press Play. Build with **Meat Your Maker > Build Windows Demo**; executable output is `Builds/MeatYourMaker/MeatYourMaker.exe`.
 
 V3 adds a cel-shaded commercial kitchen, long chase lanes, narrow side aisles, obstacle-aware bot navigation and a right-click / Q kick with physical knockback. Manual pickup, cutting-board preparation, cooking, running and camera motion remain part of the gameplay.
 

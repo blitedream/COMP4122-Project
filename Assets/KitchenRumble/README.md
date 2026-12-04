@@ -1,10 +1,10 @@
-# Kitchen Rumble V3 — Cel Kitchen
+# Meat Your Maker V3 — Cel Kitchen
 
-Unity 6000.3.10f1 / Universal Render Pipeline. Windows output: `Builds/KitchenRumbleV3/KitchenRumble.exe`.
+Unity 6000.3.10f1 / Universal Render Pipeline. Windows output: `Builds/MeatYourMaker/MeatYourMaker.exe`.
 
 ## Open and build
 
-In Unity, use **Kitchen Rumble > Open Demo**, then Play. Use **Kitchen Rumble > Build Windows Demo** to create a Windows build. Earlier V1/V2 builds are retained separately.
+In Unity, use **Meat Your Maker > Open Demo**, then Play. Use **Meat Your Maker > Build Windows Demo** to create a Windows build. Earlier V1/V2 builds are retained separately.
 
 ## Controls
 
