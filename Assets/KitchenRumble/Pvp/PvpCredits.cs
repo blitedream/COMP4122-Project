@@ -19,7 +19,7 @@ namespace KitchenRumble.Pvp
             LicenseUrl + "\n" +
             "Lobby loop edited with a tail-to-head crossfade.\n\n" +
             "SOUND DESIGN\n" +
-            "Kitchen Rumble \u2014 original procedural sound effects\n\n" +
+            "Meat Your Maker \u2014 original procedural sound effects\n\n" +
             "Click CLOSE to return.";
 
         public static GameObject AttachLobby(Transform lobbyRoot)

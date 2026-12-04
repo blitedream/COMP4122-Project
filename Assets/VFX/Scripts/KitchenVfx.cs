@@ -6,7 +6,7 @@ using KitchenRumble.Pvp;
 namespace KitchenRumble.Vfx
 {
     /// <summary>
-    /// Runtime owner for all Kitchen Rumble particles. Bursts are pooled and capped;
+    /// Runtime owner for all Meat Your Maker particles. Bursts are pooled and capped;
     /// the pan smoke and oven heat are one persistent emitter each, driven only by
     /// real cooking state. Events are called from the same replicated detectors as
     /// the audio, so one valid event produces one effect per peer.

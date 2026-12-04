@@ -189,7 +189,7 @@ namespace KitchenRumble.Pvp
             background.rectTransform.anchorMin = Vector2.zero;
             background.rectTransform.anchorMax = Vector2.one;
             var view = root.AddComponent<PvpLobbyView>();
-            view.logo = Element<RawImage>(root.transform, "Kitchen Rumble Logo", new Vector2(380, 210), new Vector2(0, 190));
+            view.logo = Element<RawImage>(root.transform, "Meat Your Maker Logo", new Vector2(380, 210), new Vector2(0, 190));
             view.logo.texture = Resources.Load<Texture2D>("KitchenRumbleLogo");
             view.logo.raycastTarget = false;
             var fieldImage = Element<Image>(root.transform, "Room Address", new Vector2(300, 36), new Vector2(0, 35));

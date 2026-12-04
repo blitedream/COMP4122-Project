@@ -98,7 +98,7 @@ namespace KitchenRumble.Pvp
             catalog = Resources.Load<PvpAudioCatalog>(CatalogPath);
             if (catalog == null)
             {
-                Debug.LogError("[AUDIO] Missing Resources/" + CatalogPath + ".asset - run Kitchen Rumble/Rebuild Audio Catalog. No sound will play.");
+                Debug.LogError("[AUDIO] Missing Resources/" + CatalogPath + ".asset - run Meat Your Maker/Rebuild Audio Catalog. No sound will play.");
                 return;
             }
             BuildVoices();

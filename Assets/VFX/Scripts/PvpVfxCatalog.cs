@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace KitchenRumble.Vfx
 {
-    /// <summary>All particle prefabs, generated and indexed by Kitchen Rumble/Rebuild VFX.</summary>
-    [CreateAssetMenu(menuName = "Kitchen Rumble/VFX Catalog", fileName = "PvpVfxCatalog")]
+    /// <summary>All particle prefabs, generated and indexed by Meat Your Maker/Rebuild VFX.</summary>
+    [CreateAssetMenu(menuName = "Meat Your Maker/VFX Catalog", fileName = "PvpVfxCatalog")]
     public sealed class PvpVfxCatalog : ScriptableObject
     {
         public string[] keys = new string[0];

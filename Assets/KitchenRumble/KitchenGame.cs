@@ -324,7 +324,7 @@ namespace KitchenRumble
             if(!started||ended)
             {
                 Panel(new Rect(240,65,800,675));GUI.Label(new Rect(285,96,720,55),"THE CUTTING ROOM",title);
-                GUI.Label(new Rect(285,160,720,42),ended?"TIME! You served "+chefs[0].score+" burgers.":"Kitchen Rumble / Chop. Steal. Prepare. Cook.",text);
+                GUI.Label(new Rect(285,160,720,42),ended?"TIME! You served "+chefs[0].score+" burgers.":"Meat Your Maker / Chop. Steal. Prepare. Cook.",text);
                 GUI.Label(new Rect(285,222,720,175),"WASD Move  /  Mouse Look  /  Shift Run  /  Space Jump\nLeft click: knife    F: self chop    Right click / Q: KICK\nLook at dropped food and press E to pick it up.\nAt your board: E to place, then left click three times to cut.\nPrepare all four ingredients. Hold E at your stove to cook.\nKicks push rivals back and interrupt preparation. Cooldown: 1.35s.",text);
                 if(!ended&&remaining==180){GUI.Label(new Rect(285,405,650,30),"CHOOSE YOUR CHARACTER",small);for(int i=0;i<4;i++)if(GUI.Button(new Rect(285+i*178,440,167,42),(selected==i?"> ":"")+FoodModels.Names[i]))Select(i);}
                 GUI.Label(new Rect(285,510,400,30),"Camera motion  "+Mathf.RoundToInt(bobStrength*100)+"%",small);bobStrength=GUI.HorizontalSlider(new Rect(600,519,360,20),bobStrength,0,1);

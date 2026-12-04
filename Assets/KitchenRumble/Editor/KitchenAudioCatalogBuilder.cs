@@ -13,7 +13,7 @@ namespace KitchenRumble.Editor
         const string CatalogPath = "Assets/KitchenRumble/Pvp/Resources/PvpAudioCatalog.asset";
         const string MusicPath = "Assets/Audio/Music/lobby_bumbly_march.wav";
 
-        [MenuItem("Kitchen Rumble/Rebuild Audio Catalog")]
+        [MenuItem("Meat Your Maker/Rebuild Audio Catalog")]
         public static void Build()
         {
             var keys = new List<string>();
@@ -57,7 +57,7 @@ namespace KitchenRumble.Editor
             Build();
         }
 
-        [MenuItem("Kitchen Rumble/Reprocess Audio Folder")]
+        [MenuItem("Meat Your Maker/Reprocess Audio Folder")]
         public static void Reprocess()
         {
             AssetDatabase.ImportAsset("Assets/Audio", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);

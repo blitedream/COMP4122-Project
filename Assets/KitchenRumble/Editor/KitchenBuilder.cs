@@ -7,14 +7,14 @@ namespace KitchenRumble.Editor
     public static class KitchenBuilder
     {
         public const string ScenePath = "Assets/KitchenRumble/1.unity";
-        [MenuItem("Kitchen Rumble/Open Demo")]
+        [MenuItem("Meat Your Maker/Open Demo")]
         public static void Open()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             EditorSceneManager.OpenScene(ScenePath);
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
         }
-        [MenuItem("Kitchen Rumble/Build Windows Demo")]
+        [MenuItem("Meat Your Maker/Build Windows Demo")]
         public static void Build()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

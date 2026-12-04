@@ -9,7 +9,7 @@ namespace KitchenRumble.Vfx.Editor
 {
     /// <summary>
     /// Generates the VFX textures' materials, particle prefabs and Resources catalog.
-    /// Run from Kitchen Rumble/Rebuild VFX or batch with:
+    /// Run from Meat Your Maker/Rebuild VFX or batch with:
     /// -executeMethod KitchenRumble.Vfx.Editor.KitchenVfxBuilder.BuildFromCommandLine
     /// </summary>
     public static class KitchenVfxBuilder
@@ -49,7 +49,7 @@ namespace KitchenRumble.Vfx.Editor
 
         struct Entry { public string key; public GameObject prefab; public Entry(string k, GameObject p) { key = k; prefab = p; } }
 
-        [MenuItem("Kitchen Rumble/Rebuild VFX")]
+        [MenuItem("Meat Your Maker/Rebuild VFX")]
         public static void BuildFromMenu() { Build(); }
 
         public static void BuildFromCommandLine() { Build(); }

@@ -1,11 +1,11 @@
-# Kitchen Rumble — Unity 6 厨房对抗（1–4 人 + AI）
+# Meat Your Maker — Unity 6 厨房对抗（1–4 人 + AI）
 
 使用 Unity **6000.3.10f1**，场景为 **Assets/KitchenRumble/1.unity**。
 
 ## 打开与运行
 
 - Unity Hub 添加本文件所在的工程文件夹，选择 Unity 6000.3.10f1。
-- 打开 `Assets/KitchenRumble/1.unity`，按 Play。也可使用菜单 **Kitchen Rumble → Open Demo**。
+- 打开 `Assets/KitchenRumble/1.unity`，按 Play。也可使用菜单 **Meat Your Maker → Open Demo**。
 - 在 Unity 场景的层级窗口选中 `kitchen > Kitchen roof`，按 F 可查看屋顶模型。试玩时大厅和开场俯拍会暂时隐藏屋顶，倒计时结束后，室内抬头可见白色天花板。
 - Windows 直接运行 `Builds/KitchenPvp/KitchenPvp.exe`。发给其他电脑时复制整个 `KitchenPvp` 文件夹。
 - **Settings → Display → Fullscreen** 使用当前显示器的原生分辨率。选 **Render quality → Full detail** 可让 3D 画面也以完整分辨率渲染。
@@ -67,7 +67,7 @@
   Licensed under Creative Commons: By Attribution 4.0
   https://creativecommons.org/licenses/by/4.0/
 
-- 重建音效：`python Tools/Audio/sfxgen.py`；重建大厅循环：`python Tools/Audio/make_music.py`；然后在 Unity 菜单执行 **Kitchen Rumble → Rebuild Audio Catalog**。
+- 重建音效：`python Tools/Audio/sfxgen.py`；重建大厅循环：`python Tools/Audio/make_music.py`；然后在 Unity 菜单执行 **Meat Your Maker → Rebuild Audio Catalog**。
 - 详细事件映射、音量表和导入设置见 `Docs/Audio.md`。
 
 ## 粒子与特效
@@ -77,11 +77,11 @@
 - 煎肉饼的持续效果拆成白烟与油滴两个独立 ParticleSystem（淡金油滴短弧落回锅面），和烤箱热浪各只有一个持久实例；由真实加工状态驱动，结束、中断、比赛结束、断线和对象销毁时停止，已有粒子自然消散。熟肉饼留在锅附近不会继续冒加工烟。
 - 一次性爆发使用对象池：预热 2–3 个/键，每键并发上限 3–4，全局同时 24 个；超出时优先保留最后一下的大喷发，其余跳过。粒子不使用 HDR、加色、阴影或灯光，透明队列 3000、按距离排序，避免过亮和盖住 HUD。
 - 粒子由与音频相同的复制状态/序列检测调用，每个客户端对同一次事件只表现一次；结算四层复用 `KitchenAudio.ResultLayerPlayed` 的四次提示音。
-- 重建贴图：`python Tools/VFX/make_vfx_textures.py`；重建材质/预制体/catalog：Unity 菜单 **Kitchen Rumble → Rebuild VFX**。详细事件表、参数和验证见 `Docs/VFX.md`。
+- 重建贴图：`python Tools/VFX/make_vfx_textures.py`；重建材质/预制体/catalog：Unity 菜单 **Meat Your Maker → Rebuild VFX**。详细事件表、参数和验证见 `Docs/VFX.md`。
 
 ## 开发与验证
 
-菜单 **Kitchen Rumble → Build Windows Demo** 从保存的 `1.unity` 打包到 `Builds/KitchenPvp`，不会重新生成或覆盖厨房地图。
+菜单 **Meat Your Maker → Build Windows Demo** 从保存的 `1.unity` 打包到 `Builds/KitchenPvp`，不会重新生成或覆盖厨房地图。
 
 - `Tests/PvpRules/RunAI.ps1 -Humans 1` / `-Humans 2`：真实导航和交互下的 AI 完整对局测试，真人保持静止，不摆放测试角色或赠送食材。
 - `Tests/PvpRules/Run.ps1`：独立规则检查，使用 Unity 随附的 Mono，无需 .NET SDK。

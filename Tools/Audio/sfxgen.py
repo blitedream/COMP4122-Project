@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Procedural sound design for Kitchen Rumble.
+"""Procedural sound design for Meat Your Maker.
 
 Every effect is synthesised from scratch with numpy (no sampled/canned SFX),
 written as 48 kHz / 24-bit mono WAV.  Run:  python Tools/Audio/sfxgen.py

@@ -8,7 +8,7 @@ static class PvpLobbyPrefab
     const string Path = "Assets/KitchenRumble/Pvp/Resources/PvpLobby.prefab";
     static PvpLobbyPrefab() { EditorApplication.delayCall += EnsurePrefab; }
 
-    [MenuItem("Kitchen Rumble/Create Lobby Prefab")]
+    [MenuItem("Meat Your Maker/Create Lobby Prefab")]
     static void EnsurePrefab()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;

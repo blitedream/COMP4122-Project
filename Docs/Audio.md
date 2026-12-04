@@ -1,4 +1,4 @@
-# Kitchen Rumble — audio design and integration
+# Meat Your Maker — audio design and integration
 
 This document maps every sound in the brief to the shipped file, the gameplay
 event that fires it and the measured level. The initial effects were synthesized; the latest hit/cooking revision uses CC0 recordings. See the source license ledger at Tools/Audio/source/foley/SOURCES.md. No dialogue is used. The lobby music is the official Kevin MacLeod track.
@@ -111,7 +111,7 @@ exceed -2.2 dBFS in the SFX set, so simultaneous voices still have headroom.
 - `KitchenAudioImport` (AssetPostprocessor) forces 48 kHz, PCM, mono, `DecompressOnLoad`
   and preload for `Assets/Audio/SFX`; music is stereo, streaming PCM, no preload.
 - `KitchenAudioCatalogBuilder` scans the folder, sorts by name, and writes the
-  `Resources/PvpAudioCatalog.asset`. Run **Kitchen Rumble → Rebuild Audio Catalog** after changing files.
+  `Resources/PvpAudioCatalog.asset`. Run **Meat Your Maker → Rebuild Audio Catalog** after changing files.
 
 ## Lobby music and credits
 
@@ -130,7 +130,7 @@ lobby footer, the match HUD, `CREDITS.md`, and `Assets/Audio/Music/ATTRIBUTION.t
 ```powershell
 python Tools/Audio/sfxgen.py
 python Tools/Audio/make_music.py
-# then in Unity: Kitchen Rumble -> Rebuild Audio Catalog
+# then in Unity: Meat Your Maker -> Rebuild Audio Catalog
 ```
 
 ## Validation (this pass)

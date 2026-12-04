@@ -1,4 +1,4 @@
-# Kitchen Rumble — Credits
+# Meat Your Maker — Credits
 
 ## Music
 
@@ -17,7 +17,7 @@ https://creativecommons.org/licenses/by/4.0/
 
 ## Sound design
 
-All gameplay and interface sound effects are original to Kitchen Rumble and
+All gameplay and interface sound effects are original to Meat Your Maker and
 were synthesized for this project. They are not sampled from the music track
 and contain no dialogue or canned laughter. The generator is kept in
 `Tools/Audio/sfxgen.py` so the set can be rebuilt.
